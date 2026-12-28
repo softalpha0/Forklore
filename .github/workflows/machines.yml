@@ -138,7 +138,7 @@ jobs:
     env:
       WHO: ${{ matrix.who }}
       WHERE: ${{ matrix.where }}
-      ROUNDS: 25
+      ROUNDS: ${{ matrix.who == 'machine' && 100 || 25 }}
       HOOKS: "off"
       FORKLORE: /home/runner/built/forklore${{ matrix.where != 'any' && '-kill-points' || '' }}
     steps:

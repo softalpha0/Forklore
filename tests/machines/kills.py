@@ -93,6 +93,15 @@ def killed_part(cluster, number, source):
         cluster.remove(*machines.values())
 
 
+def last_heard(machine):
+    return next((one["heard"] for one in tree() if one["id"] == machine), None)
+
+
+def show_agent(machine):
+    """What there is to see of an agent that did not report."""
+    log(inside(machine, "ps; ls -l /run /var/lib/forklore-agent; df /; true").decode(errors="replace"))
+
+
 def killed_machine(cluster, number, source):
     """Cuts the power. What was on the machine's disk may not be lost; what was in its memory is."""
     machine = start(cluster, f"round-{number}", writer(source, LINES, PAUSE), [FILE] if source == "file" else [])
@@ -102,9 +111,15 @@ def killed_machine(cluster, number, source):
         time.sleep(moments["kill"])
         run("machine", "stop", machine, "--force", "--wait")
         before = {one["hash"] for one in lines(machine)}
+        # Noted before the start: an agent with nothing left to send reports once, and may be quick.
+        heard = last_heard(machine)
         run("machine", "start", machine, "--wait")
-        heard = next(one["heard"] for one in tree() if one["id"] == machine)
-        until("a hello", lambda: next(one["heard"] for one in tree() if one["id"] == machine) != heard)
+        quick = last_heard(machine) != heard
+        try:
+            until("a hello", lambda: last_heard(machine) != heard)
+        except Failed:
+            show_agent(machine)
+            raise
         count = -1
         while count != (count := len(lines(machine))):
             time.sleep(2)
@@ -130,7 +145,7 @@ def killed_machine(cluster, number, source):
             wrong.append("there is a gap in the stored lines")
         if before - {one["hash"] for one in kept}:
             wrong.append("lines that were stored before are gone")
-        return counts, moments, wrong
+        return counts | {"reported_before_the_start_returned": int(quick)}, moments, wrong
     finally:
         cluster.remove(machine)
 
@@ -155,7 +170,7 @@ try:
     wrong += sound["wrong"][:10]
     sums = [
         "lines_written", "lines_stored", "kept_twice_with_a_mark", "lost", "repeated_without_a_mark", "uncertain",
-        "only_in_its_memory",
+        "only_in_its_memory", "reported_before_the_start_returned",
     ]
     result |= {
         "rounds": len(rounds),
