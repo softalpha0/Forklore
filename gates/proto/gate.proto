@@ -1,0 +1,8 @@
+syntax = "proto3";
+package forklore.gate;
+
+service Held {
+  rpc Pull(PullRequest) returns (PullAnswer);
+}
+message PullRequest {}
+message PullAnswer { string json = 1; }

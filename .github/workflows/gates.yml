@@ -1,0 +1,88 @@
+name: Gates
+
+# The feasibility gates: every job installs the pinned virtax release on its own fresh runner.
+# A job is green only when its own check held. Raw results are kept as artifacts either way.
+
+on:
+  push:
+    branches: ["gates/**"]
+    paths: [".github/workflows/gates.yml", "gates/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WORK: /home/runner/virtax
+  OUT: /home/runner/out
+  GATE: /home/runner/gate/gate
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl
+        working-directory: gates
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate
+          path: gates/target/x86_64-unknown-linux-musl/release/gate
+
+  gate:
+    needs: build
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gate1-copies-0, gate: 1, copies: 0 }
+          - { name: gate1-copies-1, gate: 1, copies: 1 }
+          - { name: gate1-copies-5, gate: 1, copies: 5 }
+          - { name: gate1-copies-20, gate: 1, copies: 20 }
+          - { name: gate2-1cpu-a, gate: 2, copies: 10, rounds: 5, cpus: 1 }
+          - { name: gate2-1cpu-b, gate: 2, copies: 10, rounds: 5, cpus: 1 }
+          - { name: gate2-1cpu-c, gate: 2, copies: 10, rounds: 5, cpus: 1 }
+          - { name: gate2-1cpu-d, gate: 2, copies: 10, rounds: 5, cpus: 1 }
+          - { name: gate2-2cpu-a, gate: 2, copies: 10, rounds: 5, cpus: 2 }
+          - { name: gate2-2cpu-b, gate: 2, copies: 10, rounds: 5, cpus: 2 }
+          - { name: gate2-2cpu-c, gate: 2, copies: 10, rounds: 5, cpus: 2 }
+          - { name: gate2-2cpu-d, gate: 2, copies: 10, rounds: 5, cpus: 2 }
+          - { name: gate3, gate: 3, copies: 3 }
+    env:
+      COPIES: ${{ matrix.copies }}
+      ROUNDS: ${{ matrix.rounds }}
+      CPUS: ${{ matrix.cpus }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate
+          path: /home/runner/gate
+      - run: chmod +x "$GATE"
+      - name: Service images
+        if: matrix.gate == 3
+        run: |
+          mkdir -p "$WORK"
+          gates/scripts/services.sh "$WORK/services.toml"
+          echo "SERVICES=$WORK/services.toml" >> "$GITHUB_ENV"
+      - name: Install virtax
+        run: gates/scripts/setup-virtax.sh
+      - name: Run the gate
+        run: python3 -B gates/scripts/gate${{ matrix.gate }}.py
+      - name: Logs
+        if: always()
+        run: |
+          mkdir -p "$OUT"
+          cp -r "$WORK/logs" "$OUT/setup" || true
+          sudo journalctl -u virtax-worker --no-pager -o short-iso-precise | tail -5000 | gzip > "$OUT/setup/worker.log.gz" || true
+          sudo find /var/lib/virtax -name log -path '*host*' -exec cat {} + > "$OUT/setup/host-service.log" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: /home/runner/out

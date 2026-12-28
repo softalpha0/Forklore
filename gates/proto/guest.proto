@@ -1,0 +1,18 @@
+// The part of virtax's guest service protocol the gates use (what init calls on a guest service).
+// Names and field numbers follow virtax's published protocol, sdk/typescript/protos (Apache-2.0).
+syntax = "proto3";
+package virtax.init;
+
+service Guest {
+  rpc Configure(ConfigureRequest) returns (ConfigureAnswer);
+  rpc Hook(HookRequest) returns (HookAnswer);
+}
+
+message ConfigureRequest {
+  string config = 1;
+  string machine = 2;
+  int32 why = 3;
+}
+message ConfigureAnswer { bool configured = 1; }
+message HookRequest { int32 moment = 1; }
+message HookAnswer { bool done = 1; }
