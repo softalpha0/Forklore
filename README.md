@@ -10,7 +10,7 @@
 
 ## The problem
 
-A machine that virtax starts from a point has the memory of the machine the point was taken of. If a log sender in it holds 50 unsent lines, every copy holds the same 50 and sends them again. In our check, 50 lines reached a plain receiver 1,050 times from one machine and its 20 copies.
+A machine that virtax starts from a point has the memory of the machine the point was taken of. If a log sender in it holds 50 unsent lines, every copy holds the same 50 and sends them again. In [our check](https://github.com/softalpha0/Forklore/actions/runs/52386553354), 50 lines reached a plain receiver 1,050 times from one machine and its 20 copies.
 
 ## What it does
 
@@ -19,7 +19,7 @@ A machine that virtax starts from a point has the memory of the machine the poin
 - Has a copy deliver the lines of an original that is gone, under the original's name.
 - Never drops a line it is unsure about. It keeps the line, marks it `uncertain` and says why.
 
-From a real run, a copy of a copy of a copy whose original was removed before it had sent anything:
+From [a real run](https://github.com/softalpha0/Forklore/actions/runs/52396374484) ([saved](evidence/run-52396374484/levels-pipe-3-hooks-off/)): a copy of a copy of a copy, whose original was removed before it had sent anything.
 
 ```
 $ forklore tree
