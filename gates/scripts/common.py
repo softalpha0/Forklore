@@ -85,13 +85,13 @@ def file_there(machine, path, seconds=60):
 class Cluster:
     """Makes machines, and remembers them to take them away."""
 
-    def __init__(self):
+    def __init__(self, images=IMAGES):
         self.network = ask("network", "create", "--name", "gate")["id"]
-        self.image = self.image_ready()
+        self.image = self.image_ready(images)
 
-    def image_ready(self):
-        """A disk made of the public image, from the first registry that gives it."""
-        for image in IMAGES:
+    def image_ready(self, images):
+        """A disk made of the image, from the first registry that gives it."""
+        for image in images:
             started = time.monotonic()
             disk = ask("disk", "from-image", image, "--name", "alpine")["id"]
             try:

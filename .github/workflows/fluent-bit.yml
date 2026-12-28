@@ -1,0 +1,75 @@
+name: Fluent Bit
+
+# The same cases with Fluent Bit in Forklore's place. A job is green when its case ran to the end,
+# whatever it found: what it found is in its result.json.
+
+on:
+  push:
+    branches: [main, rollback-and-proof]
+    paths:
+      - .github/workflows/fluent-bit.yml
+      - tests/fluent-bit/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WORK: /home/runner/virtax
+  OUT: /home/runner/out
+  WRITER: /home/runner/built/writer
+  GATE: /home/runner/built/writer
+  STORE: /none
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl -p writer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: target/x86_64-unknown-linux-musl/release/writer
+
+  compare:
+    needs: build
+    name: ${{ matrix.when }}-${{ matrix.copies }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { when: unsent, copies: 5 }
+          - { when: unsent, copies: 20 }
+          - { when: unread, copies: 5 }
+          - { when: rotate, copies: 5 }
+          - { when: busy, copies: 5 }
+          - { when: levels, copies: 3 }
+          - { when: agent, copies: 0 }
+          - { when: central, copies: 0 }
+          - { when: machine, copies: 0 }
+    env:
+      WHEN: ${{ matrix.when }}
+      COPIES: ${{ matrix.copies }}
+      ROUNDS: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+          path: /home/runner/built
+      - name: Fluent Bit
+        run: chmod +x "$WRITER" && tests/fluent-bit/setup.sh
+      - name: Install virtax
+        run: gates/scripts/setup-virtax.sh
+      - name: Copy or kill, and count
+        run: python3 -B tests/fluent-bit/compare.py
+      - uses: ./.github/actions/save
+        if: always()
+        with:
+          name: fluent-bit-${{ matrix.when }}-${{ matrix.copies }}
