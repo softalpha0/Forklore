@@ -5,7 +5,8 @@ runs:
   steps:
     - uses: actions/download-artifact@v4
       with:
-        name: built
+        pattern: built-*
+        merge-multiple: true
         path: /home/runner/built
     - name: Service images
       shell: bash
