@@ -8,11 +8,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use prost::Message;
 use record::{Hash, Id, NO_PARENT, Origin, Record};
 use rusqlite::{Connection, OpenFlags, Row, Transaction, params};
 
 use crate::Failure;
-use crate::proto::forklore::PullAnswer;
+use crate::proto::forklore::{self as proto, PullAnswer};
 use crate::wire;
 
 pub struct Store {
@@ -126,7 +127,7 @@ impl Store {
         }
         let mut last = None;
         for record in answer.records {
-            let record = wire::from_wire(record)?;
+            let record = wire::from_wire(proto::Record::decode(record.as_slice())?)?;
             if last.is_some_and(|last| last != record.parent) {
                 return Err("a record does not follow the one before it".into());
             }

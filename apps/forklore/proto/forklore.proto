@@ -19,7 +19,8 @@ message PullAnswer {
   repeated Life lives = 2;
   // The hash of the last record the agent made or inherited.
   bytes head = 3;
-  repeated Record records = 4;
+  // Each is an encoded Record. As plain bytes, so that a small answer cannot grow large when read.
+  repeated bytes records = 4;
 }
 
 message Life {

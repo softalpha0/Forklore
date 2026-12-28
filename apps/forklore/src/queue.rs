@@ -4,7 +4,9 @@
 //! Lines and the place they were taken up to are written together, in one transaction that is on
 //! disk before anything else happens. So an agent that is killed takes no line twice and skips none.
 
-use std::path::Path;
+use std::ffi::CString;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 
 use prost::Message;
 use record::{Hash, Id, NO_PARENT, Record, Stretch};
@@ -17,9 +19,15 @@ use crate::wire::{hash, to_wire};
 /// What one pull carries at most.
 const RECORDS: usize = 512;
 const BYTES: usize = 1 << 20;
+/// What the queue leaves free of the machine's disk: this, or a tenth of a small disk.
+const LEFT: u64 = 64 << 20;
+/// Room in the queue's own file that is worth going on for.
+const WORTH: u64 = 1 << 20;
 
 pub struct Queue {
     db: Connection,
+    /// Where its file is.
+    directory: PathBuf,
 }
 
 /// What is kept of a source between two starts of the agent.
@@ -39,9 +47,8 @@ pub struct Place {
 
 impl Queue {
     pub fn open(path: &Path) -> Result<Self, Failure> {
-        if let Some(directory) = path.parent() {
-            std::fs::create_dir_all(directory)?;
-        }
+        let directory = path.parent().ok_or("the queue has no directory")?.to_owned();
+        std::fs::create_dir_all(&directory)?;
         let db = Connection::open(path)?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?;
@@ -55,7 +62,31 @@ impl Queue {
              CREATE TABLE IF NOT EXISTS lives (
                  n INTEGER PRIMARY KEY AUTOINCREMENT, generation BLOB NOT NULL UNIQUE, machine TEXT);",
         )?;
-        Ok(Self { db })
+        Ok(Self { db, directory })
+    }
+
+    /// Whether more lines can be taken without filling the machine's disk. While not, they wait
+    /// where they are, in the pipe or the file, and none is dropped.
+    pub fn room(&self) -> Result<bool, Failure> {
+        let path = CString::new(self.directory.as_os_str().as_bytes())?;
+        // SAFETY: statvfs reads a live C string and writes to a live struct.
+        let (done, disk) = unsafe {
+            let mut disk = std::mem::zeroed::<libc::statvfs>();
+            (libc::statvfs(path.as_ptr(), &mut disk), disk)
+        };
+        if done != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        if disk.f_bavail * disk.f_frsize >= LEFT.min(disk.f_blocks * disk.f_frsize / 10) {
+            return Ok(true);
+        }
+        Ok(self.unused()? >= WORTH)
+    }
+
+    /// What confirmed lines left behind in the queue's file. New lines go there first.
+    fn unused(&self) -> Result<u64, Failure> {
+        let ask = |what| self.db.pragma_query_value(None, what, |row| row.get::<_, u32>(0));
+        Ok(u64::from(ask("freelist_count")?) * u64::from(ask("page_size")?))
     }
 
     /// The hash of the last record made here or inherited: the next one's parent.
@@ -162,7 +193,8 @@ impl Queue {
         Ok(self.db.query_row("SELECT NOT EXISTS (SELECT 1 FROM queue)", [], |row| row.get(0))?)
     }
 
-    pub fn oldest(&self) -> Result<Vec<wire::Record>, Failure> {
+    /// The oldest records, each as it is sent.
+    pub fn oldest(&self) -> Result<Vec<Vec<u8>>, Failure> {
         let mut asked = self.db.prepare_cached("SELECT record FROM queue ORDER BY n LIMIT ?")?;
         let mut rows = asked.query([RECORDS])?;
         let (mut records, mut bytes) = (Vec::new(), 0);
@@ -172,7 +204,7 @@ impl Queue {
             if bytes > BYTES && !records.is_empty() {
                 break;
             }
-            records.push(wire::Record::decode(record.as_slice())?);
+            records.push(record);
         }
         Ok(records)
     }
@@ -225,6 +257,54 @@ mod tests {
         assert_eq!(queue.place([1; 16]).unwrap().as_ref(), Some(&place));
         assert_eq!(queue.file("/var/log/app.log").unwrap(), Some(place));
         assert_eq!(queue.file("/other").unwrap(), None);
+    }
+
+    /// SQLite's own limit on the file stands in for a disk that is full.
+    #[test]
+    fn a_full_disk_loses_nothing_and_what_is_confirmed_makes_room() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut queue = Queue::open(&directory.path().join("queue.db")).unwrap();
+        queue.db.pragma_update(None, "max_page_count", 600).unwrap();
+        let mut place = Place {
+            source: [1; 16],
+            name: "stdout".into(),
+            file: None,
+            alone: None,
+            epoch: 0,
+            taken: 0,
+            stretches: Vec::new(),
+        };
+        let mut head = NO_PARENT;
+        let mut add = |queue: &mut Queue| {
+            let origin =
+                record::Origin { generation: None, source: [1; 16], epoch: 0, start: place.taken, end: 0 };
+            let seen = record::Seen { origin, maybe_old: true };
+            let record =
+                Record::take(head, &generation::Virtax::open().0, seen, "stdout", &[7; 10_000], true);
+            let next = Place { taken: place.taken + 10_001, ..place.clone() };
+            queue.keep(&[(record.hash(), record.clone())], &next)?;
+            (head, place) = (record.hash(), next);
+            Ok::<_, Failure>(head)
+        };
+        let mut last = NO_PARENT;
+        let mut kept = 0;
+        let full = loop {
+            match add(&mut queue) {
+                Ok(hash) => (last, kept) = (hash, kept + 1),
+                Err(error) => break error,
+            }
+        };
+        assert!(full.to_string().contains("full"), "{full}");
+        let count = |queue: &Queue| {
+            queue.db.query_row("SELECT count(*) FROM queue", [], |row| row.get::<_, i64>(0)).unwrap()
+        };
+        assert_eq!((count(&queue), queue.head().unwrap()), (kept, last));
+        assert_eq!(queue.place([1; 16]).unwrap().unwrap().taken, kept.unsigned_abs() * 10_001);
+        assert!(queue.unused().unwrap() < WORTH);
+        queue.stored(&last).unwrap();
+        assert!(queue.unused().unwrap() >= WORTH);
+        add(&mut queue).unwrap();
+        assert_eq!(count(&queue), 1);
     }
 
     #[test]

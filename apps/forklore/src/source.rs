@@ -47,6 +47,8 @@ struct Desk {
     head: Hash,
     /// Told whenever there is something new for the collector.
     news: Box<dyn Fn() + Send>,
+    /// Whether the disk has room for more lines, asked once in every round.
+    room: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -274,6 +276,9 @@ impl Pipe {
             }
             return Ok(Step::Finished);
         }
+        if !desk.room {
+            return Ok(Step::Idle);
+        }
         let bytes = self.show(held.min(PIECE))?;
         let last = closed && bytes.len() as u64 == held;
         let took = desk.take(&mut self.place, &bytes, last)?;
@@ -384,6 +389,10 @@ impl Followed {
         desk.note(&mut self.place, generation, size)?;
 
         let other = self.replaced(desk)?;
+        if !desk.room {
+            // The file is held on to as well, so that nothing in it is missed.
+            return Ok(Step::Idle);
+        }
         let let_go = other && self.replaced.is_some_and(|since| since.elapsed() > REPLACED);
         let left = size.saturating_sub(self.place.taken);
         let Some(file) = &self.file else { return Ok(Step::Idle) };
@@ -441,7 +450,7 @@ impl Taker {
         news: Box<dyn Fn() + Send>,
     ) -> Result<Self, Failure> {
         let head = locked(&queue).head()?;
-        let desk = Desk { queue, id, head, news };
+        let desk = Desk { queue, id, head, news, room: true };
         Ok(Self { desk, sources: Vec::new(), generation: None, said: String::new() })
     }
 
@@ -499,6 +508,18 @@ impl Taker {
                 }
                 Err(error) => self.say(&error),
             }
+        }
+        let room = locked(&self.desk.queue).room().unwrap_or(true);
+        if room != self.desk.room {
+            eprintln!(
+                "{}",
+                if room {
+                    "there is room on the disk again: lines are taken on"
+                } else {
+                    "the disk is nearly full: lines wait in the pipe or the file until there is room"
+                }
+            );
+            self.desk.room = room;
         }
         let mut took = false;
         let mut sources = std::mem::take(&mut self.sources);

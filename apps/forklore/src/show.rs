@@ -46,6 +46,22 @@ fn find<'a>(members: &'a [Member], word: &str) -> Result<&'a Member, Failure> {
     }
 }
 
+/// Text from a machine, made safe to print: nothing in it can move the cursor, change a colour or a
+/// title, or turn the order of the letters around. Tabs stay.
+pub fn plain(text: &str) -> String {
+    let mut safe = String::with_capacity(text.len());
+    for one in text.chars() {
+        let turns = matches!(one, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+        match one {
+            '\t' => safe.push(one),
+            _ if one.is_control() && one.is_ascii() => safe += &format!("\\x{:02x}", u32::from(one)),
+            _ if one.is_control() || turns => safe += &format!("\\u{{{:x}}}", u32::from(one)),
+            _ => safe.push(one),
+        }
+    }
+    safe
+}
+
 /// UTC, to the millisecond.
 fn time(wall: u64) -> String {
     let (seconds, millis) = (wall / 1_000_000_000, wall / 1_000_000 % 1000);
@@ -105,6 +121,7 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
             Some((id, "")) => id.to_owned(),
             Some((_, name)) => name.to_owned(),
         };
+        let name = plain(&name);
         let mut notes = Vec::new();
         if !doubt.is_empty() {
             notes.push(format!("uncertain: {}", doubt.join(", ")));
@@ -112,11 +129,11 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
             notes.push("inherited".to_owned());
         }
         if rescued {
-            notes.push(format!("delivered by {}", names.get(delivered_by.as_str()).unwrap_or(&"?")));
+            notes.push(format!("delivered by {}", plain(names.get(delivered_by.as_str()).unwrap_or(&"?"))));
         }
         let notes = if notes.is_empty() { String::new() } else { format!("  [{}]", notes.join("; ")) };
-        let body = String::from_utf8_lossy(&record.body);
-        writeln!(out, "{}  {name}  {}  {body}{notes}", time(record.wall), record.stream)?;
+        let body = plain(&String::from_utf8_lossy(&record.body));
+        writeln!(out, "{}  {name}  {}  {body}{notes}", time(record.wall), plain(&record.stream))?;
     }
     out.flush()?;
     if !whole {
@@ -186,7 +203,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         if member.heard.is_none() {
             label += "  (never heard from itself)";
         }
-        label
+        plain(&label)
     };
     // Depth first, with what is drawn before each child of a machine.
     let mut left: Vec<(&Member, String, String)> = children
@@ -228,7 +245,7 @@ pub fn check(args: &[String]) -> Result<i32, Failure> {
         );
     } else {
         for wrong in &checked.wrong {
-            println!("WRONG  {wrong}");
+            println!("WRONG  {}", plain(wrong));
         }
         println!(
             "{}: {} records, {} lines, {} proven repeats shown once, {} uncertain",
@@ -244,7 +261,14 @@ pub fn check(args: &[String]) -> Result<i32, Failure> {
 
 #[cfg(test)]
 mod tests {
-    use super::time;
+    use super::{plain, time};
+
+    #[test]
+    fn a_line_cannot_change_the_terminal() {
+        assert_eq!(plain("a\tb \\ é 日本 ✓"), "a\tb \\ é 日本 ✓");
+        assert_eq!(plain("\x1b[2Jgone\r\n\x07\x7f"), r"\x1b[2Jgone\x0d\x0a\x07\x7f");
+        assert_eq!(plain("\u{9b}31m \u{202e}txt"), r"\u{9b}31m \u{202e}txt");
+    }
 
     #[test]
     fn times_are_utc() {

@@ -55,7 +55,8 @@ fn main() {
     match done {
         Ok(code) => std::process::exit(code),
         Err(error) => {
-            eprintln!("{error}");
+            let lines: Vec<_> = error.to_string().lines().map(show::plain).collect();
+            eprintln!("{}", lines.join("\n"));
             std::process::exit(1);
         }
     }

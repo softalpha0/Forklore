@@ -1,6 +1,7 @@
 use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 
+use prost::Message;
 use record::doubt;
 
 use super::*;
@@ -51,7 +52,8 @@ fn write(path: &Path, text: &str) {
 
 fn all(agent: &mut Taker) -> Vec<wire::Record> {
     while agent.pass() {}
-    locked(&agent.desk.queue).oldest().unwrap()
+    let records = locked(&agent.desk.queue).oldest().unwrap();
+    records.iter().map(|record| wire::Record::decode(record.as_slice()).unwrap()).collect()
 }
 
 fn bodies(agent: &mut Taker) -> Vec<String> {

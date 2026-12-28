@@ -6,7 +6,8 @@
 //!
 //! For each line it also puts the generation it wrote it in, and the line's number, in TRUTH. The
 //! real events are the distinct pairs over all machines. It waits while the file TRUTH.wait is there,
-//! and before going past the line that TRUTH.until names.
+//! and before going past the line that TRUTH.until names. When FILE is moved away it makes a new one,
+//! as an app does whose log is rotated.
 
 mod hold;
 
@@ -51,6 +52,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         // A copy between the two readings leaves open which side the line was written on.
         let before = id();
+        if let Some(path) = file.first()
+            && !Path::new(path).exists()
+        {
+            out = Box::new(append(path)?);
+        }
         out.write_all(format!("line {n}{padding}\n").as_bytes())?;
         let after = id();
         writeln!(truth, "{n} {before} {after}")?;

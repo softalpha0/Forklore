@@ -26,6 +26,9 @@ use crate::store::{Machine, Store};
 const SERVICE: &str = "forklore";
 const PULL: &str = "/forklore.Agent/Pull";
 const PATIENCE: Duration = Duration::from_secs(20);
+/// The largest answer to one pull that is read. An agent sends about 1 MiB at most, so a larger one
+/// is not from an agent as it should be.
+const ANSWER: usize = 4 << 20;
 
 type Worker = HostedClient<Channel>;
 
@@ -50,9 +53,17 @@ async fn pull(worker: &mut Worker, machine: &str, stored: Option<Vec<u8>>) -> Re
     let mut answers = worker.call(tokio_stream::iter([start, asked])).await?.into_inner();
     let mut bytes = Vec::new();
     while let Some(chunk) = answers.message().await? {
-        bytes.extend(chunk.bytes);
+        gather(&mut bytes, &chunk.bytes)?;
     }
     Ok(PullAnswer::decode(bytes.as_slice())?)
+}
+
+fn gather(bytes: &mut Vec<u8>, chunk: &[u8]) -> Result<(), Failure> {
+    if bytes.len() + chunk.len() > ANSWER {
+        return Err(format!("the answer is larger than {ANSWER} bytes, so none of it is stored").into());
+    }
+    bytes.extend_from_slice(chunk);
+    Ok(())
 }
 
 impl Collector {
@@ -89,8 +100,9 @@ impl Collector {
         loop {
             if let Err(error) = self.drain(&machine).await {
                 eprintln!(
-                    "pulling from {} failed, and is tried again at its next hello: {error}",
-                    machine.id
+                    "pulling from {} failed, and is tried again at its next hello: {}",
+                    machine.id,
+                    crate::show::plain(&error.to_string())
                 );
             }
             let mut pulling = self.pulling.lock().unwrap_or_else(PoisonError::into_inner);
@@ -176,5 +188,21 @@ pub async fn serve(args: &[String]) -> Result<(), Failure> {
                 Err(_) => eprintln!("a call took too long"),
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_answer_is_read_up_to_the_limit_and_no_further() {
+        let mut bytes = Vec::new();
+        let chunk = vec![0; ANSWER / 4];
+        for _ in 0..4 {
+            gather(&mut bytes, &chunk).unwrap();
+        }
+        assert!(gather(&mut bytes, &[0]).is_err());
+        assert_eq!(bytes.len(), ANSWER);
     }
 }

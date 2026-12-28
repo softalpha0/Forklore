@@ -3,6 +3,8 @@
   WHEN    unsent  the lines are in the agent's queue, and the collector is held still
           unread  the lines are in the pipe or the file, and the agent is held still
           backlog the agent has seen a long file whole, but has not taken all its lines yet
+          rotate  the log is renamed, the app writes to a new one, and the copy comes at once
+          full    the machine's disk is nearly full while the app writes, and has room again later
           busy    the app writes on while it is copied
           levels  a copy of a copy of a copy, and the original is removed before it sent anything
   SOURCE  pipe (forklore run) or file (a followed log file)
@@ -22,6 +24,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "gates/scripts"))
 from common import OUT, Cluster, Failed, ask, finish, inside, log, run, show, until  # noqa: E402
@@ -31,7 +34,9 @@ COPIES = int(os.environ["COPIES"])
 HOST, FILE = "10.64.255.250", "/var/log/app.log"
 INSIDE = "/virtax/services/forklore/bin/forklore"
 BUSY = WHEN == "busy"
-FIRST, LINES, PAUSE = {"busy": (4000, 20000, 200), "backlog": (40000, 40100, 0)}.get(WHEN, (50, 100, 0))
+FIRST, LINES, PAUSE = {"busy": (4000, 20000, 200), "backlog": (40000, 40100, 0), "full": (50, 20000, 0)}.get(WHEN, (50, 100, 0))
+#: The last line that is written before the copy, when the log is rotated after line FIRST.
+TURNED = 60
 #: Where the app writes until its file is put in place whole.
 STAGED = "/var/log/staged.log"
 
@@ -113,6 +118,20 @@ try:
         inside(original, f"mv {STAGED} {FILE}; sleep 0.1; echo STOP > /run/hold")
         agent(original, "STOP")
 
+    if WHEN == "rotate":
+        until("the first lines in the store", lambda: len(lines(original)) >= FIRST)
+        # The agent holds on to the old file for a second, and the copy has to come before that.
+        inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /truth.until; "
+                         f"while [ $(wc -l < /truth) -lt {TURNED} ]; do sleep 0.01; done")
+    if WHEN == "full":
+        inside(original, "dd if=/dev/zero of=/filler bs=1M count=$(( $(df -Pm / | awk 'NR==2{print $4}') - 16 )); "
+                         "df -Pm /; rm -f /truth.until")
+        stalled = until("the app to wait", lambda: (now := written(original)) and not time.sleep(2) and now == written(original) and now, 30)
+        log("with 16 MiB free on its disk, the app waits after", stalled, "lines, and the store has", len(lines(original)))
+        if stalled >= LINES:
+            wrong.append("the app did not wait: the disk was not full enough")
+        inside(original, "rm /filler")
+
     if WHEN == "levels":
         above = "original"
         for level in range(1, COPIES + 1):
@@ -186,10 +205,15 @@ try:
         wrong.append("no line was left to be proved the same: the agent was not held in the middle")
     if WHEN == "unread" and sum(doubtful.values()) < FIRST * COPIES:
         wrong.append(f"only {sum(doubtful.values())} lines were in doubt: the agent was not held in time")
+    if WHEN == "rotate" and sum(doubtful[f"line {n}"] for n in range(FIRST + 1, TURNED + 1)) != (TURNED - FIRST) * COPIES:
+        wrong.append("the copy came after the agent had let the old file go")
+    if WHEN == "full" and doubtful:
+        wrong.append("lines are in doubt without a copy")
     result |= {
         "machines": len(machines),
         "lines_written": len(events) + len(straddling),
         "lines_stored": len(kept),
+        "kept_twice_with_a_mark": len(kept) - len(events) - len(straddling),
         "lost": len(lost),
         "repeated_without_a_mark": repeated,
         "uncertain": sum(doubtful.values()),

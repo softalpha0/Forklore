@@ -1,7 +1,6 @@
 use record::{Seen, doubt};
 
 use super::*;
-use crate::proto::forklore as proto;
 
 const G0: Id = [0xa0; 16];
 const G1: Id = [0xa1; 16];
@@ -49,7 +48,7 @@ fn answer(lives: &[(Id, &str)], head: Hash, records: &[Record]) -> PullAnswer {
         generation: lives.last().map(|(generation, _)| generation.to_vec()),
         lives: lives.iter().map(life).collect(),
         head: records.last().map_or(head, Record::hash).to_vec(),
-        records: records.iter().map(wire::to_wire).collect(),
+        records: records.iter().map(|record| wire::to_wire(record).encode_to_vec()).collect(),
     }
 }
 
