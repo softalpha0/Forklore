@@ -4,9 +4,11 @@
 
 [![CI](https://github.com/softalpha0/Forklore/actions/workflows/ci.yml/badge.svg)](https://github.com/softalpha0/Forklore/actions/workflows/ci.yml)
 
-**Status:** the agent, the collector, the store and the `logs`, `tree` and `check` commands work on real copied machines. Rollbacks, kill tests, the comparison with Fluent Bit and the web page are not done yet.
+**Status:** everything below works on real copied, rolled-back and killed machines, on one server.
 
-[The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Results](#results) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
+**[See it on your own computer](#see-it-without-a-server)**, with data recorded from a real run.
+
+[The problem](#the-problem) · [What it does](#what-it-does) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
 ## The problem
 
@@ -38,6 +40,19 @@ $ forklore check
 ok: 200 records, 200 lines, 0 proven repeats shown once, 0 uncertain
 ```
 
+## See it without a server
+
+1. Open [`demo/forklore.html`](demo/forklore.html) on GitHub and press the download button at the top right ("Download raw file").
+2. Open it with a double click. It needs no network.
+
+![The tree on the left, the lines of web-2 on the right, with the undone ones struck through](demo/page.png)
+
+It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52407321252): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db), for all the commands:
+
+```bash
+cargo run --release -p forklore -- tree --store demo/recorded.db
+```
+
 ## How it works
 
 ```mermaid
@@ -51,7 +66,7 @@ flowchart LR
   collector -->|pull by machine id| agent
   subgraph host
     collector --> store[(SQLite)]
-    store --> cli[logs, tree, check]
+    store --> cli[logs, tree, check, page]
   end
 ```
 
@@ -233,6 +248,7 @@ The case from the feasibility checks where two copies wrote records with the sam
 | `tests/machines`, `tests/writer` | The tests on real machines, and their app |
 | `tests/fluent-bit` | Fluent Bit's config, and its test |
 | `gates` | The feasibility checks, as they were run |
+| `demo` | The store of a real run, and the page made of it |
 | `evidence` | Every saved run, failures too |
 
 ## Credits
