@@ -1,0 +1,35 @@
+name: Probe
+
+on:
+  push:
+    branches: ["gates/**"]
+    paths: [".github/workflows/probe.yml", "gates/scripts/setup-virtax.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WORK: /home/runner/virtax
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtax
+        run: gates/scripts/setup-virtax.sh
+      - name: Look at the cluster
+        if: always()
+        run: |
+          cd "$WORK"
+          ls -la . bin .virtax-state || true
+          sudo ss -ltnp | tee logs/ports.txt || true
+          systemctl list-units --all 'virtax*' --no-pager | tee logs/units.txt || true
+          sudo dmesg | tail -50 > logs/dmesg.txt || true
+          bin/vx --help | tee logs/vx-help.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-logs
+          path: /home/runner/virtax/logs
