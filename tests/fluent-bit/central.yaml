@@ -1,4 +1,4 @@
-# The Fluent Bit that every machine sends to, on the server. It writes one JSON object for each line.
+# The Fluent Bit that every machine sends to, in a machine of its own. It writes one JSON object for each line.
 service:
   flush: 1
   log_level: info

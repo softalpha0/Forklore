@@ -11,6 +11,10 @@
 Its lines do not say which machine they are from, so they are counted by their text alone: a line that
 was written 6 times, once in each of 6 machines, should arrive 6 times. More are repeats, fewer are
 lost. This is to its advantage: a lost and a repeated line of the same text cancel out.
+
+The central one is in a machine of its own on the same network, as virtax lets no machine reach the
+server's own addresses. Each case first has all lines of one more machine arrive, once each. If they do
+not, the setup is broken and the case fails, so a broken setup is never counted as a loss.
 """
 
 import collections
@@ -30,36 +34,64 @@ WHEN, COPIES, ROUNDS = os.environ["WHEN"], int(os.environ["COPIES"]), int(os.env
 SEED = int(os.environ.get("SEED") or random.randrange(1 << 32))
 FIRST, LINES, PAUSE = {"busy": (4000, 20000, 200)}.get(WHEN, (50, 100, 0))
 TURNED = 60
-ARRIVED = OUT / "central/lines.jsonl"
 chance = random.Random(SEED)
 
 
-def central(what):
-    subprocess.run(["docker", what, "central"], check=True, capture_output=True)
+class Central:
+    """The Fluent Bit that every machine sends to. It runs while there is no /held."""
+
+    def __init__(self, cluster):
+        script = (
+            "mkdir -p /data; while :; do while [ -e /held ]; do sleep 0.05; done; "
+            "/fluent-bit/bin/fluent-bit -c /fluent-bit/etc/central.yaml >> /fluent-bit.log 2>&1 & "
+            "echo $! > /pid; wait; done"
+        )
+        self.machine = ask(
+            "machine", "create", cluster.disk(cluster.image), "--name", "central", "--memory", "512M",
+            "--net", f"eth0={cluster.network}",
+            "--command", "/bin/sh", "--command", "-c", "--command", script, "--wait",
+        )["id"]
+        self.up()
+        said = inside(self.machine, "ip -4 -o addr show dev eth0").decode()
+        self.address = said.split("inet ")[1].split("/")[0]
+
+    def up(self):
+        # Something listens on port 24224.
+        until("the central Fluent Bit", lambda: inside(self.machine, "grep ':5EA0 00000000:0000 0A' /proc/net/tcp; true"))
+
+    def start(self):
+        inside(self.machine, "rm -f /held")
+        self.up()
+
+    def stop(self):
+        gone = "while kill -0 $(cat /pid) 2>/dev/null; do sleep 0.05; done"
+        inside(self.machine, f"touch /held; kill -TERM $(cat /pid); {gone}")
+
+    def kill(self):
+        inside(self.machine, "kill -KILL $(cat /pid)")
+
+    def count(self):
+        return int(inside(self.machine, "cat /data/lines.jsonl 2>/dev/null | wc -l"))
+
+    def lines(self, since):
+        text = inside(self.machine, f"tail -n +{since + 1} /data/lines.jsonl 2>/dev/null; true")
+        return [json.loads(line)["log"] for line in text.decode(errors="replace").split("\n")[:-1]]
 
 
-def arrived(since=0):
-    if not ARRIVED.exists():
-        return []
-    subprocess.run(["sudo", "chmod", "-R", "a+rX", OUT / "central"], check=True)
-    lines = ARRIVED.read_text(errors="replace").split("\n")[:-1]
-    return [json.loads(line)["log"] for line in lines[since:]]
-
-
-def settled(since=0, quiet=15):
+def settled(central, since, quiet=15):
     """What arrived, once nothing more has come for a while. No try waits longer than 5 s for the next."""
     count, last = -1, time.monotonic()
     while time.monotonic() - last < quiet:
-        if (now := len(arrived(since))) != count:
+        if (now := central.count()) != count:
             count, last = now, time.monotonic()
         time.sleep(1)
-    return arrived(since)
+    return central.lines(since)
 
 
-def start(cluster, name, count, pause):
+def start(cluster, central, name, count, pause):
     """A machine with Fluent Bit, which is started again when it ends, and the app, which runs once."""
     script = (
-        f"mkdir -p /var/lib/fluent-bit /var/log; export CENTRAL={ADDRESS} HOSTNAME={name}; "
+        f"mkdir -p /var/lib/fluent-bit /var/log; export CENTRAL={central.address} HOSTNAME={name}; "
         "(while :; do /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/agent.yaml >> /fluent-bit.log 2>&1 & "
         "echo $! > /pid; wait; sleep 1; done) & "
         f"if [ ! -e /ended ]; then while [ ! -e /start ]; do sleep 0.05; done; touch /ended; "
@@ -88,11 +120,24 @@ def count(events, got):
     }
 
 
-def copies(cluster):
-    original = start(cluster, "original", LINES, PAUSE)
+def proven(cluster, central):
+    """Without a copy or a kill, every line of a machine arrives once. Without this no case counts."""
+    machine = start(cluster, central, "control", 50, 0)
+    inside(machine, "touch /start")
+    until("all lines of an undisturbed machine", lambda: central.count() >= 50)
+    found = count(events_of({"control": machine}), settled(central, 0, 5))
+    log("undisturbed:", found)
+    if found["lost"] or found["repeated_without_a_mark"] or found["lines_stored"] != 50:
+        raise Failed(f"the setup is broken: {found}")
+    cluster.remove(machine)
+    return 50
+
+
+def copies(cluster, central, since):
+    if WHEN in ("unsent", "levels"):
+        central.stop()
+    original = start(cluster, central, "original", LINES, PAUSE)
     machines, events = {"original": original}, set()
-    if WHEN not in ("unsent", "levels"):
-        central("start")
     if WHEN == "unread":
         signal(original, "STOP")
     until_first = "" if WHEN == "busy" else f"echo {FIRST} > /truth.until; "
@@ -102,7 +147,7 @@ def copies(cluster):
         # Its queue is on disk, and it has tried and failed.
         until("a try", lambda: b"failed to flush chunk" in inside(original, "cat /fluent-bit.log"))
     if WHEN == "rotate":
-        until("the first lines to arrive", lambda: len(arrived()) >= FIRST)
+        until("the first lines to arrive", lambda: central.count() >= since + FIRST)
         inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /until.part; mv /until.part /truth.until; "
                          f"while [ $(wc -l < /truth) -lt {TURNED} ]; do sleep 0.01; done")
     if WHEN == "levels":
@@ -120,31 +165,29 @@ def copies(cluster):
         for machine in machines.values():
             signal(machine, "CONT")
     if WHEN in ("unsent", "levels"):
-        central("start")
+        central.start()
     for machine in machines.values():
         inside(machine, "rm -f /truth.until")
     for name, machine in machines.items():
         until(f"the end of {name}'s app", lambda: truth(machine)[-1] == ["done"], 180, 1)
-    got = settled()
+    got = settled(central, since)
     for name, machine in machines.items():
         (OUT / f"{name}.log").write_bytes(inside(machine, "cat /fluent-bit.log"))
     return {"machines": len(machines)} | count(events | events_of(machines), got)
 
 
-def kills(cluster):
-    central("start")
+def kills(cluster, central, since):
     rounds = []
     for number in range(1, ROUNDS + 1):
-        since = len(arrived())
-        machine = start(cluster, f"round-{number}", 2000, 300)
+        since = central.count()
+        machine = start(cluster, central, f"round-{number}", 2000, 300)
         moment = chance.uniform(0.05, 0.9)
         inside(machine, "touch /start")
         time.sleep(moment)
         if WHEN == "agent":
             signal(machine, "KILL")
         elif WHEN == "central":
-            central("kill")
-            central("start")
+            central.kill()
         else:
             run("machine", "stop", machine, "--force", "--wait")
             run("machine", "start", machine, "--wait")
@@ -156,7 +199,7 @@ def kills(cluster):
         else:
             until("the end of the app", lambda: truth(machine)[-1] == ["done"], 60)
             events = events_of({"": machine})
-        one = {"round": number, "kill": round(moment, 3)} | count(events, settled(since))
+        one = {"round": number, "kill": round(moment, 3)} | count(events, settled(central, since))
         rounds.append(one)
         log(one)
         cluster.remove(machine)
@@ -179,8 +222,13 @@ try:
     # this runner asks for none, so what these say does not matter.
     run("registry-credential", "create", f"{ADDRESS}:5000", "--username", "none", "--password-stdin", stdin=b"none")
     cluster = Cluster([f"{ADDRESS}:5000/fluent-bit:test"])
-    # Green when the case ran to its end, whatever it found.
-    result |= (kills if WHEN in ("agent", "central", "machine") else copies)(cluster) | {"ok": True}
+    central = Central(cluster)
+    try:
+        since = proven(cluster, central)
+        # Green when the case ran to its end, whatever it found.
+        result |= (kills if WHEN in ("agent", "central", "machine") else copies)(cluster, central, since) | {"ok": True}
+    finally:
+        (OUT / "central.log").write_bytes(inside(central.machine, "cat /fluent-bit.log"))
 except (Failed, subprocess.SubprocessError) as error:
     result["error"] = str(error)
     log("FAILED", error)
