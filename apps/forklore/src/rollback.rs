@@ -183,6 +183,13 @@ pub fn undone(args: &[String]) -> Result<i32, Failure> {
     let successor = match from {
         Some(new) => {
             let of = new.parent.as_deref().ok_or("it is not known yet which machine that point is of")?;
+            if new.missed {
+                return Err(format!(
+                    "a copy between {of} and {} was not seen, so whose point {point} is is not known",
+                    new.id
+                )
+                .into());
+            }
             if new.id == *machine || !line_of(&members, machine).contains(&of) {
                 return Err(format!("{point} is a point of {of}, which {machine} does not come from").into());
             }

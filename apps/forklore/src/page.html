@@ -167,6 +167,10 @@ function drawTree() {
     if (!children.has(one.parent)) children.set(one.parent, []);
     children.get(one.parent).push(at);
   });
+  const rescued = {};
+  data.records.forEach((one) => {
+    if (one.line === null && one.author !== null && one.by !== one.author) rescued[one.author] = (rescued[one.author] || 0) + 1;
+  });
   const order = (a, b) => nameOf(a).localeCompare(nameOf(b), "en", { numeric: true });
   const walk = (at, twigs, below) => {
     const machine = data.machines[at];
@@ -174,7 +178,8 @@ function drawTree() {
     name.title = machine.id;
     const back = data.rollbacks.find((one) => one.machine === at);
     if (back) name.append(el("small", "", back.next === null ? "rolled back" : `rolled back, goes on as ${nameOf(back.next)}`));
-    else if (!machine.heard) name.append(el("small", "", "gone before it sent anything"));
+    else if (!machine.heard) name.append(el("small", "", "never heard from itself"));
+    else if (rescued[at] && rescued[at] === machine.lines) name.append(el("small", "", "all its lines came from a copy"));
     if (back || !machine.heard) item(at, twigs, name, machine.lines).classList.add("gone");
     else item(at, twigs, name, machine.lines);
     const under = (children.get(at) || []).sort(order);
@@ -235,8 +240,8 @@ function drawLog() {
     rows.append(more);
   }
   if (!drawn) {
-    const gone = machine && machine.head === null && !machine.heard;
-    rows.append(el("p", "none", gone ? "It was gone before it sent anything. Open one of its copies: they delivered its lines."
+    const silent = machine && machine.head === null;
+    rows.append(el("p", "none", silent && machine.lines ? "It sent nothing itself. Open one of its copies: they delivered its lines."
       : history.length ? "Every kind of line is switched off above." : "No lines yet."));
   }
   log.replaceChildren(rows);
