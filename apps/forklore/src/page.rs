@@ -47,7 +47,7 @@ fn data(store: &Store) -> Result<Value, Failure> {
                 "author": author,
                 "by": machine.get(one.delivered_by.as_str()),
                 "uncertain": record::doubt::words(one.record.doubt),
-                "undone": undone.lines.contains(&one.line()),
+                "undone": undone.lines.contains_key(&one.line()),
                 "parent": place(one.record.parent, one.delivered_by.as_str()),
                 "line": one.repeat_of.and_then(|first| place(first, one.delivered_by.as_str())),
             })

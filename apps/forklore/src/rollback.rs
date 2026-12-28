@@ -152,8 +152,8 @@ fn report(store: &Store, old: &str, new: &str) -> Result<(), Failure> {
         let members = store.members()?;
         if members.iter().any(|member| member.id == new && member.heard.is_some()) {
             let whose = store.whose()?;
-            let undone = store.undone(&whose, &members)?.lines;
-            println!("{} lines of {old} are undone. They are kept, and marked.", undone.len());
+            let undone = store.undone(&whose, &members)?.count_of(old);
+            println!("{undone} lines of {old} are undone. They are kept, and marked.");
             return Ok(());
         }
         if Instant::now() > until {

@@ -257,7 +257,8 @@ function draw() {
   label.hidden = !data.recorded;
   if (data.recorded) {
     const link = el("a", "", "Open the run");
-    link.href = data.recorded.run;
+    // A store can come from anyone: nothing but a web address may be opened from here.
+    if (data.recorded.run.startsWith("https://")) link.href = data.recorded.run;
     link.rel = "noopener";
     label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${data.recorded.about} `, link);
   }

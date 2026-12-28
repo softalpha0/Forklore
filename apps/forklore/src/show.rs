@@ -98,7 +98,7 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
     let mut out = BufWriter::new(std::io::stdout().lock());
     for one in &history {
         let Stored { hash, record, delivered_by, repeat_of } = one;
-        let undone = undone.contains(&one.line());
+        let undone = undone.contains_key(&one.line());
         let author = record.written_in().and_then(|generation| whose.get(&generation)).map(String::as_str);
         let doubt = record::doubt::words(record.doubt);
         // Sent by another machine than the one that wrote it: that one had not sent it before.
@@ -175,7 +175,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         count.lines += 1;
         count.uncertain += u64::from(line.record.doubt != 0);
         count.rescued += u64::from(*author != line.delivered_by);
-        count.undone += u64::from(undone.lines.contains(&line.hash));
+        count.undone += u64::from(undone.lines.contains_key(&line.hash));
     }
     let count = |member: &Member| counts.get(member.id.as_str()).copied().unwrap_or_default();
     if asked.json {

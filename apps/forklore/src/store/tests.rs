@@ -221,7 +221,7 @@ const G3: Id = [0xa3; 16];
 fn taken_back(place: &Place) -> Vec<String> {
     let (whose, members) = (place.store.whose().unwrap(), place.store.members().unwrap());
     let undone = place.store.undone(&whose, &members).unwrap().lines;
-    place.store.all().unwrap().iter().filter(|one| undone.contains(&one.hash)).map(body).collect()
+    place.store.all().unwrap().iter().filter(|one| undone.contains_key(&one.hash)).map(body).collect()
 }
 
 #[test]
@@ -261,6 +261,10 @@ fn going_back_further_undoes_what_the_first_rollback_had_kept() {
     place.take("three", lives, NO_PARENT, &chain(lines[0].hash(), G3, &[(4, "b")]));
     place.store.undo("one", "three", None).unwrap();
     assert_eq!(taken_back(&place), ["two", "three", "a"]);
+    // Each counts for the machine that wrote it, not for the last one that was rolled back.
+    let (whose, members) = (place.store.whose().unwrap(), place.store.members().unwrap());
+    let undone = place.store.undone(&whose, &members).unwrap();
+    assert_eq!((undone.count_of("original"), undone.count_of("one"), undone.count_of("three")), (2, 1, 0));
     assert_eq!(place.history("three"), ["one", "b"]);
 }
 

@@ -56,8 +56,15 @@ pub struct Rollback {
 #[derive(Debug, Default)]
 pub struct Undone {
     pub rollbacks: Vec<Rollback>,
-    /// The records that stand for undone lines.
-    pub lines: HashSet<Hash>,
+    /// The records that stand for undone lines, and the machine that wrote each.
+    pub lines: HashMap<Hash, String>,
+}
+
+impl Undone {
+    /// How many of the lines this machine wrote.
+    pub fn count_of(&self, machine: &str) -> usize {
+        self.lines.values().filter(|author| *author == machine).count()
+    }
 }
 
 /// The machine, and those it comes from, nearest first.
@@ -392,9 +399,10 @@ impl Store {
                 line.extend(before.into_iter().filter(|id| !line.contains(id)).collect::<Vec<_>>());
                 at += 1;
             }
-            for hash in line.iter().filter_map(|id| authors.get(id)).flatten() {
-                if !went_on.contains(hash) {
-                    undone.lines.insert(*hash);
+            for author in line {
+                for hash in authors.get(author).into_iter().flatten().filter(|hash| !went_on.contains(*hash))
+                {
+                    undone.lines.insert(*hash, author.to_owned());
                 }
             }
         }
