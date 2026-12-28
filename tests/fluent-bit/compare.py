@@ -57,7 +57,8 @@ class Central:
 
     def up(self):
         # Something listens on port 24224.
-        until("the central Fluent Bit", lambda: inside(self.machine, "grep ':5EA0 00000000:0000 0A' /proc/net/tcp; true"))
+        listens = "grep ':5EA0 00000000:0000 0A' /proc/net/tcp; true"
+        until("the central Fluent Bit", lambda: inside(self.machine, listens))
 
     def start(self):
         inside(self.machine, "rm -f /held")
@@ -78,14 +79,30 @@ class Central:
         return [json.loads(line)["log"] for line in text.decode(errors="replace").split("\n")[:-1]]
 
 
-def settled(central, since, quiet=15):
-    """What arrived, once nothing more has come for a while. No try waits longer than 5 s for the next."""
-    count, last = -1, time.monotonic()
-    while time.monotonic() - last < quiet:
-        if (now := central.count()) != count:
-            count, last = now, time.monotonic()
+def queued(machine):
+    """The parts that a Fluent Bit still has on disk. It deletes each when the other side has it."""
+    return int(inside(machine, "find /var/lib/fluent-bit/storage /data/storage -name '*.flb' 2>/dev/null | wc -l"))
+
+
+def settled(central, since, machines, quiet=15, longest=1500):
+    """What arrived, once nothing more came for a while and nobody has anything left to send.
+
+    A copy has the connections of its original in memory. Nobody answers on them, and it can take the
+    kernel a quarter of an hour to give one up. Until then lines are late, not lost, so this waits.
+    """
+    seen, begin = -1, time.monotonic()
+    last = begin
+    while time.monotonic() - begin < longest:
+        if (now := central.count()) != seen:
+            seen, last = now, time.monotonic()
+        if time.monotonic() - last >= quiet and not any(queued(one) for one in [central.machine, *machines]):
+            break
         time.sleep(1)
-    return central.lines(since)
+    left = {one: parts for one in machines if (parts := queued(one))}
+    if left:
+        log("still not sent:", left)
+    waited = {"seconds_until_the_last_line": round(last - begin), "parts_never_sent": sum(left.values())}
+    return central.lines(since), waited
 
 
 def start(cluster, central, name, count, pause):
@@ -125,7 +142,7 @@ def proven(cluster, central):
     machine = start(cluster, central, "control", 50, 0)
     inside(machine, "touch /start")
     until("all lines of an undisturbed machine", lambda: central.count() >= 50)
-    found = count(events_of({"control": machine}), settled(central, 0, 5))
+    found = count(events_of({"control": machine}), settled(central, 0, [machine], 5)[0])
     log("undisturbed:", found)
     if found["lost"] or found["repeated_without_a_mark"] or found["lines_stored"] != 50:
         raise Failed(f"the setup is broken: {found}")
@@ -170,10 +187,18 @@ def copies(cluster, central, since):
         inside(machine, "rm -f /truth.until")
     for name, machine in machines.items():
         until(f"the end of {name}'s app", lambda: truth(machine)[-1] == ["done"], 180, 1)
-    got = settled(central, since)
+    got, waited = settled(central, since, machines.values())
     for name, machine in machines.items():
-        (OUT / f"{name}.log").write_bytes(inside(machine, "cat /fluent-bit.log"))
-    return {"machines": len(machines)} | count(events | events_of(machines), got)
+        said = inside(machine, "cat /fluent-bit.log")
+        (OUT / f"{name}.log").write_bytes(said)
+        bad = [line for line in said.decode(errors="replace").splitlines() if "[error]" in line or "[ warn]" in line]
+        log(name, "said", len(bad), "warnings and errors, the last ones:", *(f"\n  {line}" for line in bad[-4:]))
+    found = count(events | events_of(machines), got)
+    if found["lost"]:
+        short = collections.Counter(body for body, _ in events | events_of(machines)) - collections.Counter(got)
+        numbers = sorted(int(body.split()[1]) for body in short)
+        log("lost:", len(numbers), "different lines, from", numbers[0], "to", numbers[-1])
+    return {"machines": len(machines)} | found | waited
 
 
 def kills(cluster, central, since):
@@ -199,7 +224,7 @@ def kills(cluster, central, since):
         else:
             until("the end of the app", lambda: truth(machine)[-1] == ["done"], 60)
             events = events_of({"": machine})
-        one = {"round": number, "kill": round(moment, 3)} | count(events, settled(central, since))
+        one = {"round": number, "kill": round(moment, 3)} | count(events, settled(central, since, [machine])[0])
         rounds.append(one)
         log(one)
         cluster.remove(machine)
