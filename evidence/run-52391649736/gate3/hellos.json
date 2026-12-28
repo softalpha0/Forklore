@@ -1,0 +1,176 @@
+[
+ {
+  "answer": {
+   "machine": "mch_e5c6b1bc41a27ab6e8e7",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "generation_id": "86a0be519536f255",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.2"
+ },
+ {
+  "answer": {
+   "machine": "mch_3ccf467fb8b1f5ecefe7",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7",
+     "mch_3ccf467fb8b1f5ecefe7"
+    ],
+    "generation_id": "0dcaf4dddf949333",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.3"
+ },
+ {
+  "answer": {
+   "machine": "mch_18da3b3db72a566c0720",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7",
+     "mch_18da3b3db72a566c0720"
+    ],
+    "generation_id": "7894bbfb93b47e6a",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.5"
+ },
+ {
+  "answer": {
+   "machine": "mch_8cb2fbfb49af0e633dff",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7",
+     "mch_8cb2fbfb49af0e633dff"
+    ],
+    "generation_id": "f20cbdfd345d49ad",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.4"
+ },
+ {
+  "answer": {
+   "machine": "mch_e5c6b1bc41a27ab6e8e7",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "generation_id": "86a0be519536f255",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": "ac405bcc03fed91a"
+   }
+  },
+  "caller": "10.64.0.2"
+ },
+ {
+  "answer": {
+   "machine": "mch_3ccf467fb8b1f5ecefe7",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7",
+     "mch_3ccf467fb8b1f5ecefe7"
+    ],
+    "generation_id": "0dcaf4dddf949333",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": "4e8db823c4f919d0"
+   }
+  },
+  "caller": "10.64.0.3"
+ },
+ {
+  "answer": {
+   "machine": "mch_8cb2fbfb49af0e633dff",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7",
+     "mch_8cb2fbfb49af0e633dff"
+    ],
+    "generation_id": "f20cbdfd345d49ad",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": "2e9281fbf2d56074"
+   }
+  },
+  "caller": "10.64.0.4"
+ },
+ {
+  "answer": {
+   "machine": "mch_18da3b3db72a566c0720",
+   "pulled": {
+    "configured": [
+     "mch_e5c6b1bc41a27ab6e8e7",
+     "mch_18da3b3db72a566c0720"
+    ],
+    "generation_id": "7894bbfb93b47e6a",
+    "held": [
+     "line 1 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 2 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 3 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 4 written by mch_e5c6b1bc41a27ab6e8e7",
+     "line 5 written by mch_e5c6b1bc41a27ab6e8e7"
+    ],
+    "hooks_told": [],
+    "token": "76d17a6cee39c2cd"
+   }
+  },
+  "caller": "10.64.0.5"
+ }
+]

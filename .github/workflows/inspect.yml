@@ -1,0 +1,67 @@
+# Reads the raw records that earlier gate 2 runs kept, and answers one question: with the parent in
+# the hash, as the design has it, does a record written after a copy ever hash like another machine's?
+name: inspect
+on:
+  push:
+    branches: [gates/tuesday]
+    paths: [.github/workflows/inspect.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [52387936600, 52389076267, 52390550674, 52391649736]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gate2-*
+          path: raw
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+      - shell: python3 -I {0}
+        run: |
+          import collections, csv, glob, gzip, hashlib
+          total = collections.Counter()
+          for path in sorted(glob.glob("raw/**/round-*.csv.gz", recursive=True)):
+              machines = collections.defaultdict(list)
+              with gzip.open(path, "rt", newline="") as file:
+                  for row in csv.DictReader(file):
+                      machines[row["machine"]].append(row)
+              # Every chain starts at the same record, one that all of them inherited.
+              start = max(int(rows[0]["sequence"]) for rows in machines.values())
+              bare, chained, new, cut = collections.defaultdict(set), collections.defaultdict(set), {}, {}
+              for name, rows in machines.items():
+                  rows = [row for row in rows if int(row["sequence"]) >= start]
+                  old, parent, new[name], cut[name] = rows[0]["generation_before"], b"", [], []
+                  for row in rows:
+                      body = "|".join((row["nonce"], row["monotonic"], row["wall"]))
+                      parent = hashlib.sha256(parent + body.encode()).digest()
+                      bare[body].add(name)
+                      chained[parent].add(name)
+                      if row["generation_before"] != old:
+                          new[name].append((int(row["sequence"]), body, parent))
+                      elif row["generation_after"] != old:
+                          cut[name].append((int(row["sequence"]), body, parent))
+              total["rounds"] += 1
+              for name, records in new.items():
+                  if name == "original":
+                      continue
+                  total["copies"] += 1
+                  total["new records read"] += len(records)
+                  first = records[0][0]
+                  for sequence, body, chain in records:
+                      if len(bare[body]) > 1:
+                          total["same nonce and clocks"] += 1
+                          total["same hash with the parent in it"] += len(chained[chain]) > 1
+                          print(path, name, f"new record {sequence - first + 1}", body, "also in", sorted(bare[body] - {name}),
+                                "| same hash with the parent:", sorted(chained[chain] - {name}) or "no")
+                  for _, body, chain in cut[name]:
+                      total["cut records"] += 1
+                      total["cut records with another machine's hash"] += len(chained[chain]) > 1
+          for key in ("rounds", "copies", "new records read", "same nonce and clocks", "same hash with the parent in it",
+                      "cut records", "cut records with another machine's hash"):
+              print(f"TOTAL {key}: {total[key]}")
