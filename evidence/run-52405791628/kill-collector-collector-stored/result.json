@@ -1,0 +1,17 @@
+{
+  "who": "collector",
+  "where": "collector-stored",
+  "seed": 3893199977,
+  "rounds_wanted": 25,
+  "ok": true,
+  "rounds": 25,
+  "rounds_ok": 25,
+  "lines_written": 50000,
+  "lines_stored": 50000,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 0,
+  "only_in_its_memory": 0,
+  "wrong": []
+}

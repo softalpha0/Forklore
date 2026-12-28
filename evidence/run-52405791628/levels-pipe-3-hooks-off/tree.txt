@@ -1,0 +1,4 @@
+mch_4c3031ba9f738c3c054c  original  50 lines, 50 delivered by a copy
+└─ mch_15a3d931ff0c23bcdaa1  level-1  50 lines
+   ├─ mch_9804d320e28763b67156  level-2  50 lines
+   └─ mch_cc274e231feffdc94601  level-3  50 lines  (a copy in between was not seen)

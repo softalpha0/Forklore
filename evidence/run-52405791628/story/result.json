@@ -1,0 +1,12 @@
+{
+  "when": "story",
+  "source": "pipe",
+  "hooks": "off",
+  "copies": 8,
+  "ok": false,
+  "error": "Failed('forklore undone mch_60bac955c9f1a0573f7a --after pnt_01c529eeace28bfd5859: exit 1: no machine started from pnt_01c529eeace28bfd5859 has reported yet, and only that shows what came after it\\n ')",
+  "wrong": [
+    "undone lines of web-2:: 117, not 15",
+    "lines in web-2's history:: 177, not 75"
+  ]
+}
