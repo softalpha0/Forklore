@@ -18,6 +18,9 @@ for run in sys.argv[1:]:
         if name == "build":
             continue
         place = evidence / f"run-{run}/{name}"
+        if not (place / "result.json").exists():
+            unfinished.append((run, name, f"{conclusion} before the test began, see its job.log.gz", link))
+            continue
         result = json.loads((place / "result.json").read_text())
         if not result["ok"]:
             unfinished.append((run, name, result.get("error") or "; ".join(result["errors"]), link))
@@ -46,6 +49,8 @@ for cpus, rows in gate2.items():
 print("Gate 3")
 for run, result, _ in gate3:
     print(f"  {result['checks_passed']} of {result['checks_made']} checks   run {run}")
+    if "generation_ids_all_differ" in result:
+        print(f"    guest services read their generation ids, all different: {result['generation_ids_all_differ']}")
 print("Jobs that gave no result")
 for run, name, why, link in unfinished:
     print(f"  {name}: {why}\n    {link}")

@@ -3,7 +3,11 @@
 # service blocks to $1. The guest service asks for no hooks.
 set -euo pipefail
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-docker run -d --name registry -p 5000:5000 public.ecr.aws/docker/library/registry:2 >/dev/null
+# The registry's own image, from whichever of these answers: one of them can refuse a runner with 429.
+for from in mirror.gcr.io/library docker.io/library public.ecr.aws/docker/library; do
+    if docker pull -q "$from/registry:2"; then break; fi
+done
+docker run -d --name registry -p 5000:5000 "$from/registry:2" >/dev/null
 for _ in $(seq 50); do curl -sf http://127.0.0.1:5000/v2/ >/dev/null && break; sleep 0.2; done
 build=$(mktemp -d)
 cp "$GATE" "$build/gate"
