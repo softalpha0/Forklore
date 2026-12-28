@@ -1,0 +1,21 @@
+name: Save what a case left
+description: The logs of virtax and of the collector, the store, and all that the test wrote.
+inputs:
+  name:
+    required: true
+    description: The artifact's name
+runs:
+  using: composite
+  steps:
+    - name: Logs
+      shell: bash
+      run: |
+        mkdir -p "$OUT/setup"
+        cp -r "$WORK/logs" "$OUT/setup" || true
+        sudo journalctl -u virtax-worker --no-pager -o short-iso-precise | tail -5000 | gzip > "$OUT/setup/worker.log.gz" || true
+        sudo find /var/lib/virtax -name log -path '*forklore*' -exec tail -n 100 {} + | tee "$OUT/setup/collector.log" || true
+        [ ! -d "$STORE" ] || { sudo cp "$STORE/store.db" "$OUT/" && sudo chmod a+r "$OUT/store.db"; } || true
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.name }}
+        path: /home/runner/out

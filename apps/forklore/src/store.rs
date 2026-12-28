@@ -218,6 +218,9 @@ impl Store {
             "INSERT OR REPLACE INTO machines (id, name, point, head, heard) VALUES (?, ?, ?, ?, ?)",
             params![machine.id, machine.name, machine.point, head, now()],
         )?;
+        if last.is_some() {
+            crate::kill::at("collector-storing");
+        }
         tx.commit()?;
         Ok(last)
     }

@@ -9,6 +9,7 @@
 mod agent;
 mod attach;
 mod collector;
+mod kill;
 mod queue;
 mod rollback;
 mod run;

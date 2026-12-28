@@ -70,9 +70,16 @@ impl Collector {
     async fn drain(&mut self, machine: &Placed) -> Result<(), Failure> {
         let mut stored = None;
         loop {
+            let confirmed = stored.is_some();
             let answer = tokio::time::timeout(PATIENCE, pull(&mut self.worker, &machine.id, stored))
                 .await
                 .map_err(|_| "no answer in time")??;
+            if confirmed {
+                crate::kill::at("collector-confirmed");
+            }
+            if !answer.records.is_empty() {
+                crate::kill::at("collector-received");
+            }
             let from =
                 Machine { id: machine.id.clone(), name: machine.name.clone(), point: machine.from.clone() };
             let store = Arc::clone(&self.store);
@@ -84,6 +91,7 @@ impl Collector {
             if stored.is_none() {
                 return Ok(());
             }
+            crate::kill::at("collector-stored");
         }
     }
 

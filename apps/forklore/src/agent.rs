@@ -93,7 +93,9 @@ impl Agent for Service {
         let answer = {
             let queue = locked(&shared.queue);
             if let Some(stored) = &asked.into_inner().stored {
+                crate::kill::at("agent-asked");
                 queue.stored(stored).map_err(failed)?;
+                crate::kill::at("agent-deleted");
             }
             if let Some(life) = before {
                 queue.live(life).map_err(failed)?;
@@ -107,6 +109,9 @@ impl Agent for Service {
         };
         if shared.id.life() != before {
             return Err(Status::unavailable("the machine was copied meanwhile: ask again"));
+        }
+        if !answer.records.is_empty() {
+            crate::kill::at("agent-answers");
         }
         Ok(Response::new(answer))
     }

@@ -88,9 +88,13 @@ impl Desk {
             next.taken = end;
         }
         record::forget(&mut next.stretches, next.taken);
+        if !records.is_empty() {
+            crate::kill::at("agent-taken");
+        }
         self.keep(place, next, &records)?;
         self.head = head;
         if !records.is_empty() {
+            crate::kill::at("agent-queued");
             (self.news)();
         }
         Ok(records.iter().map(|(_, record)| record.origin.end - record.origin.start).sum())
