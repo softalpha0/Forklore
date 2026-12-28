@@ -83,7 +83,26 @@ class Cluster:
     def __init__(self):
         self.network = ask("network", "create", "--name", "gate")["id"]
         self.image = ask("disk", "from-image", IMAGE, "--name", "alpine")["id"]
-        run("disk", "wait", self.image, timeout=300)
+        self.image_ready()
+
+    def image_ready(self):
+        """Waits for the public image to become a disk. Some runs have stalled here: say what virtax knew then."""
+        started = time.monotonic()
+        for _ in range(5):
+            try:
+                run("disk", "wait", self.image, timeout=60)
+                log(f"the image is a disk after {time.monotonic() - started:.1f} s")
+                return
+            except Failed as error:
+                log("STALLED", error)
+                log("the disk now:", json.dumps(ask("disk", "get", self.image)))
+                worker = subprocess.run(
+                    ["sudo", "journalctl", "-u", "virtax-worker", "-u", "virtax-storage", "-u", "virtax-control",
+                     "--no-pager", "-o", "short-precise", "-n", "60"],
+                    capture_output=True, text=True,
+                ).stdout
+                log("the nodes' logs:\n" + worker)
+        raise Failed("the public image never became a disk")
 
     def disk(self, of):
         disk = ask("disk", "copy", of)["id"]
