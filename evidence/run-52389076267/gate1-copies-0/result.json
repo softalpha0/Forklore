@@ -1,0 +1,8 @@
+{
+  "gate": 1,
+  "copies": 0,
+  "lines_written": 50,
+  "flush_seconds": 30,
+  "ok": false,
+  "error": "the public image never became a disk"
+}

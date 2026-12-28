@@ -1,0 +1,168 @@
+[
+ {
+  "answer": {
+   "machine": "mch_9ed6271032950e977418",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.2"
+ },
+ {
+  "answer": {
+   "machine": "mch_d31b21438f76ad3ff6d1",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418",
+     "mch_d31b21438f76ad3ff6d1"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.3"
+ },
+ {
+  "answer": {
+   "machine": "mch_ed3e177b7a5303064758",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418",
+     "mch_ed3e177b7a5303064758"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.4"
+ },
+ {
+  "answer": {
+   "machine": "mch_ae664b30ebfe488fad81",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418",
+     "mch_ae664b30ebfe488fad81"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": null
+   }
+  },
+  "caller": "10.64.0.5"
+ },
+ {
+  "answer": {
+   "machine": "mch_9ed6271032950e977418",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": "409b3e104cb9ffb7"
+   }
+  },
+  "caller": "10.64.0.2"
+ },
+ {
+  "answer": {
+   "machine": "mch_d31b21438f76ad3ff6d1",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418",
+     "mch_d31b21438f76ad3ff6d1"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": "cae8b86d55e6a709"
+   }
+  },
+  "caller": "10.64.0.3"
+ },
+ {
+  "answer": {
+   "machine": "mch_ed3e177b7a5303064758",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418",
+     "mch_ed3e177b7a5303064758"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": "d45e26240aa1a467"
+   }
+  },
+  "caller": "10.64.0.4"
+ },
+ {
+  "answer": {
+   "machine": "mch_ae664b30ebfe488fad81",
+   "pulled": {
+    "configured": [
+     "mch_9ed6271032950e977418",
+     "mch_ae664b30ebfe488fad81"
+    ],
+    "held": [
+     "line 1 written by mch_9ed6271032950e977418",
+     "line 2 written by mch_9ed6271032950e977418",
+     "line 3 written by mch_9ed6271032950e977418",
+     "line 4 written by mch_9ed6271032950e977418",
+     "line 5 written by mch_9ed6271032950e977418"
+    ],
+    "hooks_told": [],
+    "token": "6eb828a562a72838"
+   }
+  },
+  "caller": "10.64.0.5"
+ }
+]

@@ -1,0 +1,16 @@
+{
+  "gate": 1,
+  "copies": 1,
+  "lines_written": 50,
+  "flush_seconds": 30,
+  "ok": true,
+  "seconds_to_start_copies": 0.14,
+  "lines_received": 100,
+  "distinct_lines": 50,
+  "repeated_lines": 50,
+  "senders": 2,
+  "times_each_line_arrived": [
+    2
+  ],
+  "expected_if_every_copy_repeats": 100
+}

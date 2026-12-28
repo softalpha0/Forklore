@@ -86,6 +86,11 @@ impl Held for Service {
             "configured": state.configured,
             "hooks_told": state.hooks,
             "held": state.held,
+            // Beside the gate: can a guest service read the id that told gate 2's copies apart?
+            "generation_id": match crate::nonce::Carry::open() {
+                Ok(carry) => format!("{:016x}", carry.generation()),
+                Err(error) => format!("unread: {error}"),
+            },
         });
         Ok(Response::new(PullAnswer { json: json.to_string() }))
     }

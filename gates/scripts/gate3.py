@@ -39,7 +39,7 @@ try:
     machines = {"original": original}
     for number in range(COPIES):
         machines[f"copy-{number + 1}"] = cluster.copy(point, boot, f"copy-{number + 1}")
-    tokens = {}
+    tokens, generations = {}, {}
     for name, machine in machines.items():
         tokens[name] = secrets.token_hex(8)
         inside(machine, f"echo {tokens[name]} > /token")
@@ -57,6 +57,7 @@ try:
             pulled.get("held"),
         )
         check(f"{name}: it was told its own id", (pulled.get("configured") or [None])[-1] == machine, pulled)
+        generations[name] = pulled.get("generation_id")
         # Asked for by id alone, from another machine: the caller's address plays no part.
         other = original if machine != original else list(machines.values())[-1]
         by_id = get(other, f"/pull?id={machine}")
@@ -70,6 +71,11 @@ try:
     check("a pull from a removed machine fails", "error" in after, after)
     (OUT / "hellos.json").write_text(json.dumps(get(original, "/seen"), indent=1) + "\n")
     show(OUT / "hellos.json")
+    # Not part of the gate: whether a guest service can read the id that told gate 2's copies apart.
+    result["generation_ids_read_by_guest_services"] = generations
+    result["generation_ids_all_differ"] = len(set(generations.values())) == len(machines) + 1 and not any(
+        str(one).startswith("unread") for one in generations.values()
+    )
     result["ok"] = all(one["ok"] for one in checks)
 except Failed as error:
     result["error"] = str(error)

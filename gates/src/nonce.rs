@@ -74,31 +74,53 @@ fn save(ring: &[Record], from: u64, to: u64, carried: u64) -> Result<(), Failure
     Ok(())
 }
 
+/// The two pages where virtax's VMM tells a machine that it was carried on, mapped read-only.
+pub struct Carry(*const u8);
+
+impl Carry {
+    pub fn open() -> Result<Self, Failure> {
+        let memory = OpenOptions::new().read(true).open("/dev/mem")?;
+        // SAFETY: a read-only shared mapping of two reserved pages, checked below, kept for good.
+        let page = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                0x2000,
+                libc::PROT_READ,
+                libc::MAP_SHARED,
+                memory.as_raw_fd(),
+                COMEBACK,
+            )
+        };
+        if page == libc::MAP_FAILED {
+            let error = std::io::Error::last_os_error();
+            return Err(format!("the generation id cannot be read: {error}").into());
+        }
+        let carry = Self(page.cast());
+        // SAFETY: the read is inside the first mapped page.
+        let magic = unsafe { read_volatile(carry.0.cast::<[u8; 8]>()) };
+        if &magic != b"virtaxcb" || carry.generation() == 0 {
+            return Err(format!("no generation id where virtax 0.1.25 has it (found {magic:?})").into());
+        }
+        Ok(carry)
+    }
+
+    /// The first 8 bytes of the generation id.
+    #[inline(always)]
+    pub fn generation(&self) -> u64 {
+        // SAFETY: an aligned read inside the second mapped page.
+        unsafe { read_volatile(self.0.add(GENERATION_PAGE).cast::<u64>()) }
+    }
+
+    /// The host's clock when the machine was last carried on.
+    fn carried(&self) -> u64 {
+        // SAFETY: an aligned read inside the first mapped page.
+        unsafe { read_volatile(self.0.add(CARRIED_AT).cast::<u64>()) }
+    }
+}
+
 pub fn write() -> Result<(), Failure> {
-    let memory = OpenOptions::new().read(true).open("/dev/mem")?;
-    // SAFETY: a read-only shared mapping of two reserved pages, checked below.
-    let page = unsafe {
-        libc::mmap(
-            std::ptr::null_mut(),
-            0x2000,
-            libc::PROT_READ,
-            libc::MAP_SHARED,
-            memory.as_raw_fd(),
-            COMEBACK,
-        )
-    };
-    if page == libc::MAP_FAILED {
-        return Err(format!("the generation id cannot be read: {}", std::io::Error::last_os_error()).into());
-    }
-    let page = page.cast::<u8>();
-    // SAFETY: both reads are aligned and inside the two mapped pages.
-    let generation = || unsafe { read_volatile(page.add(GENERATION_PAGE).cast::<u64>()) };
-    let carried = || unsafe { read_volatile(page.add(CARRIED_AT).cast::<u64>()) };
-    // SAFETY: as above.
-    let magic = unsafe { read_volatile(page.cast::<[u8; 8]>()) };
-    if &magic != b"virtaxcb" || generation() == 0 {
-        return Err(format!("no generation id where virtax 0.1.25 has it (found {magic:?})").into());
-    }
+    let carry = Carry::open()?;
+    let generation = || carry.generation();
 
     let mut ring = vec![Record { wall: 1, ..Record::default() }; RING];
     let first = generation();
@@ -132,7 +154,7 @@ pub fn write() -> Result<(), Failure> {
     }
 
     if let Some(at) = changed {
-        save(&ring, at.saturating_sub(BEFORE), sequence, carried())?;
+        save(&ring, at.saturating_sub(BEFORE), sequence, carry.carried())?;
     } else {
         let oldest = sequence.saturating_sub(RING as u64);
         std::fs::write("/stopped", format!("{oldest} {sequence}\n"))?;
@@ -145,7 +167,7 @@ pub fn write() -> Result<(), Failure> {
         let mut bounds = want.split_whitespace().map(str::parse::<u64>);
         let from = bounds.next().ok_or("no FROM")??.max(oldest);
         let to = bounds.next().ok_or("no TO")??.min(sequence);
-        save(&ring, from, to, carried())?;
+        save(&ring, from, to, carry.carried())?;
     }
     loop {
         std::thread::sleep(Duration::from_secs(3600));

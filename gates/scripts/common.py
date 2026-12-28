@@ -9,7 +9,12 @@ import time
 WORK = pathlib.Path(os.environ["WORK"])
 OUT = pathlib.Path(os.environ["OUT"])
 GATE = pathlib.Path(os.environ["GATE"])
-IMAGE = "public.ecr.aws/docker/library/alpine:3.20"
+#: One image, from whichever of these answers: Amazon's registry often refuses a runner with 429.
+IMAGES = [
+    "mirror.gcr.io/library/alpine:3.20",
+    "docker.io/library/alpine:3.20",
+    "public.ecr.aws/docker/library/alpine:3.20",
+]
 ADDRESS = next(
     line.split()[1] for line in (WORK / "logs/host.txt").read_text().splitlines() if line.startswith("address ")
 )
@@ -82,27 +87,20 @@ class Cluster:
 
     def __init__(self):
         self.network = ask("network", "create", "--name", "gate")["id"]
-        self.image = ask("disk", "from-image", IMAGE, "--name", "alpine")["id"]
-        self.image_ready()
+        self.image = self.image_ready()
 
     def image_ready(self):
-        """Waits for the public image to become a disk. Some runs have stalled here: say what virtax knew then."""
-        started = time.monotonic()
-        for _ in range(5):
+        """A disk made of the public image, from the first registry that gives it."""
+        for image in IMAGES:
+            started = time.monotonic()
+            disk = ask("disk", "from-image", image, "--name", "alpine")["id"]
             try:
-                run("disk", "wait", self.image, timeout=60)
-                log(f"the image is a disk after {time.monotonic() - started:.1f} s")
-                return
+                run("disk", "wait", disk, timeout=60)
+                log(f"{image} is a disk after {time.monotonic() - started:.1f} s")
+                return disk
             except Failed as error:
-                log("STALLED", error)
-                log("the disk now:", json.dumps(ask("disk", "get", self.image)))
-                worker = subprocess.run(
-                    ["sudo", "journalctl", "-u", "virtax-worker", "-u", "virtax-storage", "-u", "virtax-control",
-                     "--no-pager", "-o", "short-precise", "-n", "60"],
-                    capture_output=True, text=True,
-                ).stdout
-                log("the nodes' logs:\n" + worker)
-        raise Failed("the public image never became a disk")
+                log("STALLED", error, "waiting:", ask("disk", "get", disk).get("waiting"))
+        raise Failed("no registry gave the public image")
 
     def disk(self, of):
         disk = ask("disk", "copy", of)["id"]

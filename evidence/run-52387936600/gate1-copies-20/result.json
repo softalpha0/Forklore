@@ -1,0 +1,8 @@
+{
+  "gate": 1,
+  "copies": 20,
+  "lines_written": 50,
+  "flush_seconds": 30,
+  "ok": false,
+  "error": "vx disk wait dsk_d5290206eb8350d3088f: no answer in 300 s"
+}

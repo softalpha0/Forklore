@@ -1,0 +1,10 @@
+{
+  "gate": 2,
+  "rounds": 5,
+  "copies_per_round": 10,
+  "cpus": 1,
+  "ok": false,
+  "errors": [
+    "vx disk wait dsk_12e3ba3559feafdc5fb2: no answer in 300 s"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "gate": 2,
+  "rounds": 5,
+  "copies_per_round": 10,
+  "cpus": 2,
+  "ok": false,
+  "errors": [
+    "the public image never became a disk"
+  ]
+}

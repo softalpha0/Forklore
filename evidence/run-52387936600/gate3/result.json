@@ -1,0 +1,434 @@
+{
+  "gate": 3,
+  "copies": 3,
+  "ok": true,
+  "checks_passed": 27,
+  "checks_made": 27,
+  "checks": [
+    {
+      "check": "every machine has an id of its own",
+      "ok": true,
+      "seen": {
+        "original": "mch_9ed6271032950e977418",
+        "copy-1": "mch_d31b21438f76ad3ff6d1",
+        "copy-2": "mch_ed3e177b7a5303064758"
+      }
+    },
+    {
+      "check": "original: the host service knows who calls",
+      "ok": true,
+      "seen": {
+        "machine": "mch_9ed6271032950e977418",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "409b3e104cb9ffb7"
+        }
+      }
+    },
+    {
+      "check": "original: the pull from the caller's id reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_9ed6271032950e977418",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "409b3e104cb9ffb7"
+        }
+      }
+    },
+    {
+      "check": "original: no hook was told",
+      "ok": true,
+      "seen": []
+    },
+    {
+      "check": "original: it holds the original's lines",
+      "ok": true,
+      "seen": [
+        "line 1 written by mch_9ed6271032950e977418",
+        "line 2 written by mch_9ed6271032950e977418",
+        "line 3 written by mch_9ed6271032950e977418",
+        "line 4 written by mch_9ed6271032950e977418",
+        "line 5 written by mch_9ed6271032950e977418"
+      ]
+    },
+    {
+      "check": "original: it was told its own id",
+      "ok": true,
+      "seen": {
+        "configured": [
+          "mch_9ed6271032950e977418"
+        ],
+        "held": [
+          "line 1 written by mch_9ed6271032950e977418",
+          "line 2 written by mch_9ed6271032950e977418",
+          "line 3 written by mch_9ed6271032950e977418",
+          "line 4 written by mch_9ed6271032950e977418",
+          "line 5 written by mch_9ed6271032950e977418"
+        ],
+        "hooks_told": [],
+        "token": "409b3e104cb9ffb7"
+      }
+    },
+    {
+      "check": "original: a pull by its id alone reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_9ed6271032950e977418",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "409b3e104cb9ffb7"
+        }
+      }
+    },
+    {
+      "check": "copy-1: the host service knows who calls",
+      "ok": true,
+      "seen": {
+        "machine": "mch_d31b21438f76ad3ff6d1",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_d31b21438f76ad3ff6d1"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "cae8b86d55e6a709"
+        }
+      }
+    },
+    {
+      "check": "copy-1: the pull from the caller's id reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_d31b21438f76ad3ff6d1",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_d31b21438f76ad3ff6d1"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "cae8b86d55e6a709"
+        }
+      }
+    },
+    {
+      "check": "copy-1: no hook was told",
+      "ok": true,
+      "seen": []
+    },
+    {
+      "check": "copy-1: it holds the original's lines",
+      "ok": true,
+      "seen": [
+        "line 1 written by mch_9ed6271032950e977418",
+        "line 2 written by mch_9ed6271032950e977418",
+        "line 3 written by mch_9ed6271032950e977418",
+        "line 4 written by mch_9ed6271032950e977418",
+        "line 5 written by mch_9ed6271032950e977418"
+      ]
+    },
+    {
+      "check": "copy-1: it was told its own id",
+      "ok": true,
+      "seen": {
+        "configured": [
+          "mch_9ed6271032950e977418",
+          "mch_d31b21438f76ad3ff6d1"
+        ],
+        "held": [
+          "line 1 written by mch_9ed6271032950e977418",
+          "line 2 written by mch_9ed6271032950e977418",
+          "line 3 written by mch_9ed6271032950e977418",
+          "line 4 written by mch_9ed6271032950e977418",
+          "line 5 written by mch_9ed6271032950e977418"
+        ],
+        "hooks_told": [],
+        "token": "cae8b86d55e6a709"
+      }
+    },
+    {
+      "check": "copy-1: a pull by its id alone reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_d31b21438f76ad3ff6d1",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_d31b21438f76ad3ff6d1"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "cae8b86d55e6a709"
+        }
+      }
+    },
+    {
+      "check": "copy-2: the host service knows who calls",
+      "ok": true,
+      "seen": {
+        "machine": "mch_ed3e177b7a5303064758",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_ed3e177b7a5303064758"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "d45e26240aa1a467"
+        }
+      }
+    },
+    {
+      "check": "copy-2: the pull from the caller's id reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_ed3e177b7a5303064758",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_ed3e177b7a5303064758"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "d45e26240aa1a467"
+        }
+      }
+    },
+    {
+      "check": "copy-2: no hook was told",
+      "ok": true,
+      "seen": []
+    },
+    {
+      "check": "copy-2: it holds the original's lines",
+      "ok": true,
+      "seen": [
+        "line 1 written by mch_9ed6271032950e977418",
+        "line 2 written by mch_9ed6271032950e977418",
+        "line 3 written by mch_9ed6271032950e977418",
+        "line 4 written by mch_9ed6271032950e977418",
+        "line 5 written by mch_9ed6271032950e977418"
+      ]
+    },
+    {
+      "check": "copy-2: it was told its own id",
+      "ok": true,
+      "seen": {
+        "configured": [
+          "mch_9ed6271032950e977418",
+          "mch_ed3e177b7a5303064758"
+        ],
+        "held": [
+          "line 1 written by mch_9ed6271032950e977418",
+          "line 2 written by mch_9ed6271032950e977418",
+          "line 3 written by mch_9ed6271032950e977418",
+          "line 4 written by mch_9ed6271032950e977418",
+          "line 5 written by mch_9ed6271032950e977418"
+        ],
+        "hooks_told": [],
+        "token": "d45e26240aa1a467"
+      }
+    },
+    {
+      "check": "copy-2: a pull by its id alone reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_ed3e177b7a5303064758",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_ed3e177b7a5303064758"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "d45e26240aa1a467"
+        }
+      }
+    },
+    {
+      "check": "copy-3: the host service knows who calls",
+      "ok": true,
+      "seen": {
+        "machine": "mch_ae664b30ebfe488fad81",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_ae664b30ebfe488fad81"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "6eb828a562a72838"
+        }
+      }
+    },
+    {
+      "check": "copy-3: the pull from the caller's id reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_ae664b30ebfe488fad81",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_ae664b30ebfe488fad81"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "6eb828a562a72838"
+        }
+      }
+    },
+    {
+      "check": "copy-3: no hook was told",
+      "ok": true,
+      "seen": []
+    },
+    {
+      "check": "copy-3: it holds the original's lines",
+      "ok": true,
+      "seen": [
+        "line 1 written by mch_9ed6271032950e977418",
+        "line 2 written by mch_9ed6271032950e977418",
+        "line 3 written by mch_9ed6271032950e977418",
+        "line 4 written by mch_9ed6271032950e977418",
+        "line 5 written by mch_9ed6271032950e977418"
+      ]
+    },
+    {
+      "check": "copy-3: it was told its own id",
+      "ok": true,
+      "seen": {
+        "configured": [
+          "mch_9ed6271032950e977418",
+          "mch_ae664b30ebfe488fad81"
+        ],
+        "held": [
+          "line 1 written by mch_9ed6271032950e977418",
+          "line 2 written by mch_9ed6271032950e977418",
+          "line 3 written by mch_9ed6271032950e977418",
+          "line 4 written by mch_9ed6271032950e977418",
+          "line 5 written by mch_9ed6271032950e977418"
+        ],
+        "hooks_told": [],
+        "token": "6eb828a562a72838"
+      }
+    },
+    {
+      "check": "copy-3: a pull by its id alone reaches it",
+      "ok": true,
+      "seen": {
+        "machine": "mch_ae664b30ebfe488fad81",
+        "pulled": {
+          "configured": [
+            "mch_9ed6271032950e977418",
+            "mch_ae664b30ebfe488fad81"
+          ],
+          "held": [
+            "line 1 written by mch_9ed6271032950e977418",
+            "line 2 written by mch_9ed6271032950e977418",
+            "line 3 written by mch_9ed6271032950e977418",
+            "line 4 written by mch_9ed6271032950e977418",
+            "line 5 written by mch_9ed6271032950e977418"
+          ],
+          "hooks_told": [],
+          "token": "6eb828a562a72838"
+        }
+      }
+    },
+    {
+      "check": "a pull from an id that does not exist fails",
+      "ok": true,
+      "seen": {
+        "error": "NotFound: no machine on this worker has this address",
+        "machine": "mch_00000000000000000000"
+      }
+    },
+    {
+      "check": "a pull from a removed machine fails",
+      "ok": true,
+      "seen": {
+        "error": "NotFound: no machine on this worker has this address",
+        "machine": "mch_ae664b30ebfe488fad81"
+      }
+    }
+  ]
+}
