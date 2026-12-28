@@ -8,7 +8,7 @@ import json
 import os
 import secrets
 
-from common import OUT, Cluster, Failed, ask, finish, inside, log, run, until
+from common import OUT, Cluster, Failed, ask, finish, inside, log, run, show, until
 
 COPIES = int(os.environ["COPIES"])
 HOST = "10.64.255.250"
@@ -69,6 +69,7 @@ try:
     after = get(original, f"/pull?id={gone}")
     check("a pull from a removed machine fails", "error" in after, after)
     (OUT / "hellos.json").write_text(json.dumps(get(original, "/seen"), indent=1) + "\n")
+    show(OUT / "hellos.json")
     result["ok"] = all(one["ok"] for one in checks)
 except Failed as error:
     result["error"] = str(error)

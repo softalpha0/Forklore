@@ -47,28 +47,48 @@ def whole(one):
 
 
 def compare(original, copies, number):
-    """One row for each copy.
+    """One row for each copy: its new records against the original's and the other copies'.
 
-    repeated     its nonce is also one of the original's or of another copy's new records
-    same_record  its nonce and both clocks are: the hash would be the same, and a collector would
-                 take a new record for an inherited one and drop it
+    What a collector that goes by the hash alone, and by the PRD's rule, does with a new record:
+    fresh      its nonce is no other machine's: a split, plain to see
+    uncertain  its nonce is another machine's too, but the clocks differ: another hash, so both are
+               kept, and the repeated nonce is there to see
+    dropped    nonce and both clocks are another machine's: the same hash, taken for an inherited record
     """
+    old = original.records[0].before
     kept = {one.nonce: one for one in original.records}
     kept_whole = {whole(one) for one in original.records}
-    others, others_whole = collections.Counter(), collections.Counter()
-    for dump in copies.values():
-        others.update({one.nonce for one in dump.new()})
-        others_whole.update({whole(one) for one in dump.new()})
+    new_of = {name: dump.new() for name, dump in copies.items()}
+
+    # Every use of a nonce after the copy, by any machine: how near did two of them come in time?
+    uses, coarse = collections.defaultdict(list), {1_000: collections.Counter(), 1_000_000: collections.Counter()}
+    everyone = {"original": original.records, **new_of}
+    for name, records in everyone.items():
+        for one in records:
+            uses[one.nonce].append(one.monotonic)
+            for step, seen in coarse.items():
+                seen[one.nonce, one.monotonic // step, one.wall // step] += 1
+    # For each nonce used more than once, the least time between two uses of it.
+    gaps = {}
+    for nonce, times in uses.items():
+        if len(times) > 1:
+            times.sort()
+            gaps[nonce] = min(later - earlier for earlier, later in zip(times, times[1:]))
+    whole_uses = collections.Counter(whole(one) for records in everyone.values() for one in records)
 
     rows = []
     for name, dump in copies.items():
-        new, cut = dump.new(), dump.straddling()
+        new, cut = new_of[name], dump.straddling()
         repeats = [one.nonce in kept for one in new]
-        inherited = [one for one in dump.records if one.after == dump.records[0].before]
+        inherited = [one for one in dump.records if one.after == old]
         window = max((at for at, repeat in enumerate(repeats) if repeat), default=-1) + 1
+        nearest = min((gaps[one.nonce] for one in new if one.nonce in gaps), default="")
+        shared = [one for one in new if one.nonce in gaps]
+        dropped = [one for one in new if whole_uses[whole(one)] > 1]
         row = {
             "round": number,
             "copy": name,
+            "generation_id": f"{new[0].before:016x}" if new else "",
             "inherited_checked": len(inherited),
             "inherited_equal_to_original": sum(whole(one) in kept_whole for one in inherited),
             "new_records": len(new),
@@ -77,15 +97,21 @@ def compare(original, copies, number):
             row[f"repeated_in_first_{first}"] = sum(repeats[:first])
         row |= {
             "repeated_with_original": sum(repeats),
-            "same_record_as_original": sum(whole(one) in kept_whole for one in new),
-            "repeated_with_other_copies": sum(others[one.nonce] > 1 for one in new),
-            "same_record_as_other_copies": sum(others_whole[whole(one)] > 1 for one in new),
             "records_until_last_repeat": window,
             "ns_until_last_repeat": new[window - 1].monotonic - new[0].monotonic if window else 0,
-            "ns_from_carry_to_first_new": "" if not new else new[0].wall - dump.carried,
+            "window_ended_in_view": int(window < len(new)),
+            "fresh": len(new) - len(shared),
+            "uncertain": len(shared) - len(dropped),
+            "dropped": len(dropped),
+            "dropped_if_clocks_were_in_us": sum(
+                coarse[1_000][one.nonce, one.monotonic // 1_000, one.wall // 1_000] > 1 for one in new
+            ),
+            "dropped_if_clocks_were_in_ms": sum(
+                coarse[1_000_000][one.nonce, one.monotonic // 1_000_000, one.wall // 1_000_000] > 1 for one in new
+            ),
+            "nearest_ns_between_two_uses_of_a_nonce": nearest,
             "cut_records": len(cut),
-            "cut_nonce_repeated": sum(one.nonce in kept for one in cut),
-            "cut_same_record": sum(whole(one) in kept_whole for one in cut),
+            "cut_same_as_original": sum(whole(one) in kept_whole for one in cut),
         }
         rows.append(row)
     return rows
@@ -115,22 +141,27 @@ def keep(path, original, copies, most=2000):
 def summary(rows):
     total = lambda key: sum(row[key] for row in rows)
     some = lambda key: sum(row[key] > 0 for row in rows)
+    near = [row["nearest_ns_between_two_uses_of_a_nonce"] for row in rows]
     return {
         "copies": len(rows),
-        "copies_first_record_repeats_original_nonce": some("repeated_in_first_1"),
-        "copies_any_of_first_10_repeat": some("repeated_in_first_10"),
-        "copies_any_of_first_100_repeat": some("repeated_in_first_100"),
+        "distinct_generation_ids": len({row["generation_id"] for row in rows}),
+        "copies_whose_first_new_record_repeats": some("repeated_in_first_1"),
+        "copies_with_a_repeat_in_first_10": some("repeated_in_first_10"),
+        "copies_with_a_repeat_in_first_100": some("repeated_in_first_100"),
         "copies_with_any_repeat": some("repeated_with_original"),
+        "copies_whose_window_ended_in_view": total("window_ended_in_view"),
         "new_records": total("new_records"),
-        "new_records_repeating_original_nonce": total("repeated_with_original"),
-        "new_records_identical_to_original": total("same_record_as_original"),
-        "new_records_repeating_another_copys_nonce": total("repeated_with_other_copies"),
-        "new_records_identical_to_another_copys": total("same_record_as_other_copies"),
+        "repeated_with_original": total("repeated_with_original"),
+        "fresh": total("fresh"),
+        "uncertain": total("uncertain"),
+        "dropped": total("dropped"),
+        "dropped_if_clocks_were_in_us": total("dropped_if_clocks_were_in_us"),
+        "dropped_if_clocks_were_in_ms": total("dropped_if_clocks_were_in_ms"),
+        "nearest_ns_between_two_uses_of_a_nonce": min((one for one in near if one != ""), default=None),
         "most_records_until_last_repeat": max((row["records_until_last_repeat"] for row in rows), default=0),
         "longest_ns_until_last_repeat": max((row["ns_until_last_repeat"] for row in rows), default=0),
         "cut_records": total("cut_records"),
-        "cut_records_repeating_nonce": total("cut_nonce_repeated"),
-        "cut_records_identical": total("cut_same_record"),
+        "cut_same_as_original": total("cut_same_as_original"),
         "inherited_checked": total("inherited_checked"),
         "inherited_equal_to_original": total("inherited_equal_to_original"),
     }

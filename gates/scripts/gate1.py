@@ -8,7 +8,7 @@ import collections
 import os
 import time
 
-from common import OUT, Cluster, Failed, file_there, finish, inside, log, until
+from common import OUT, Cluster, Failed, file_there, finish, inside, log, show, until
 
 COPIES = int(os.environ["COPIES"])
 LINES, FLUSH = 50, 30
@@ -26,11 +26,15 @@ try:
     copies = []
     if COPIES:
         point = cluster.capture(original)
-        assert b"/sent" not in inside(original, "ls -d /sent /holding 2>/dev/null; true"), "sent before the copy"
         boot = cluster.ready(point)
         started = time.monotonic()
         for number in range(COPIES):
             copies.append(cluster.copy(point, boot, f"copy-{number + 1}"))
+        # Nothing had been sent when the point was taken: no copy has the mark the sender leaves.
+        for machine in copies:
+            marks = inside(machine, "ls -d /sent /holding 2>/dev/null; true").decode().split()
+            if marks != ["/holding"]:
+                raise Failed(f"{machine} was not copied while the lines were unsent: {marks}")
         result["seconds_to_start_copies"] = round(time.monotonic() - started, 2)
         log(COPIES, "copies run, after", result["seconds_to_start_copies"], "s")
 
@@ -38,6 +42,7 @@ try:
         file_there(machine, "/sent", seconds=90)
     received = inside(receiver, "cat /received").decode()
     (OUT / "received.tsv").write_text("from\treceived_ms\tline\n" + received)
+    show(OUT / "received.tsv")
 
     rows = [line.split("\t") for line in received.splitlines()]
     counts = collections.Counter(line for _, _, line in rows)
@@ -50,7 +55,7 @@ try:
         "expected_if_every_copy_repeats": LINES * (COPIES + 1),
     }
     result["ok"] = len(counts) == LINES and len(rows) == LINES * (COPIES + 1)
-except (Failed, AssertionError) as error:
+except Failed as error:
     result["error"] = str(error)
     log("FAILED", error)
 finish(result)

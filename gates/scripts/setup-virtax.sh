@@ -27,9 +27,11 @@ card=$(ip -4 route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
     df -h / /mnt 2>/dev/null || true
 } | tee logs/host.txt
 
-# The worker wants 20 GiB free beside its pool file: drop toolchains this job never uses.
-sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
-df -h / | tee -a logs/host.txt
+# The worker wants 20 GiB free beside its pool file. Runners differ: drop toolchains only where that is needed.
+if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 60 ]; then
+    sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+    df -h / | tee -a logs/host.txt
+fi
 
 # The installer reaches its hosts over ssh, this one included.
 sudo apt-get update -qq

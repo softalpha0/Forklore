@@ -22,7 +22,7 @@ const CARRIED_AT: usize = 24;
 const GENERATION_PAGE: usize = 0x1000;
 
 const RING: usize = 1 << 20;
-const AFTER: u64 = 20_000;
+const AFTER: u64 = 200_000;
 const BEFORE: u64 = 64;
 /// How long the loop spins between records until the machine is copied: it bounds how late a
 /// copy's first record can be, and keeps the original's ring long enough to reach back.

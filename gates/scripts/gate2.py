@@ -8,11 +8,11 @@ import os
 import time
 
 import analyse
-from common import OUT, Cluster, Failed, file_there, finish, inside, log
+from common import OUT, Cluster, Failed, file_there, finish, inside, log, show
 
 ROUNDS, COPIES, CPUS = (int(os.environ[name]) for name in ("ROUNDS", "COPIES", "CPUS"))
 #: How many of the copies' first new records the original's dump must reach past.
-REACH = 40_000
+REACH = 250_000
 
 raw = OUT / "raw"
 raw.mkdir(exist_ok=True)
@@ -27,7 +27,7 @@ try:
             file_there(original, "/ready")
             time.sleep(2 + number * 0.37)
             point = cluster.capture(original)
-            time.sleep(1)  # the original writes on, well past what any copy will write
+            time.sleep(2)  # the original writes on, well past what any copy will write
             inside(original, "touch /stop")
             oldest, newest = map(int, file_there(original, "/stopped").split()[:2])
             boot = cluster.ready(point)
@@ -61,7 +61,9 @@ try:
             if original:
                 cluster.remove(original)
     analyse.table(OUT / "copies.csv", rows)
+    show(OUT / "copies.csv")
     result |= analyse.summary(rows)
+    # The job is green when every copy was measured. What the numbers mean for the gate is not decided here.
     result["ok"] = len(rows) == ROUNDS * COPIES
 except Failed as error:
     result["errors"].append(str(error))

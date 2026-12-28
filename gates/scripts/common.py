@@ -131,8 +131,14 @@ class Cluster:
                 log("not removed:", error)
 
 
+def show(path):
+    """Prints a result file into the job's log, between two marks, so that it can be read there too."""
+    print(f"----- begin {path.name}", path.read_text().rstrip("\n"), f"----- end {path.name}", sep="\n", flush=True)
+
+
 def finish(result):
     """Saves the result and ends the job: green only when the gate's own check held."""
     (OUT / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    show(OUT / "result.json")
     log("RESULT", json.dumps({key: value for key, value in result.items() if not isinstance(value, list)}))
     raise SystemExit(0 if result.get("ok") else 1)
