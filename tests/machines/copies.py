@@ -7,6 +7,7 @@
           full    the machine's disk is nearly full while the app writes, and has room again later
           busy    the app writes on while it is copied
           levels  a copy of a copy of a copy, and the original is removed before it sent anything
+          missed  a copy of a copy of a copy, each made before the agent of the one above ran
   SOURCE  pipe (forklore run) or file (a followed log file)
   COPIES  how many
   HOOKS   on or off, as services.sh set them
@@ -124,7 +125,8 @@ try:
         inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /truth.until; "
                          f"while [ $(wc -l < /truth) -lt {TURNED} ]; do sleep 0.01; done")
     if WHEN == "full":
-        inside(original, "dd if=/dev/zero of=/filler bs=1M count=$(( $(df -Pm / | awk 'NR==2{print $4}') - 16 )); "
+        # Taken, not written: how long that takes does not depend on the runner's disk.
+        inside(original, "fallocate -l $(( $(df -Pm / | awk 'NR==2{print $4}') - 16 ))m /filler; "
                          "df -Pm /; rm -f /truth.until")
         stalled = until("the app to wait", lambda: (now := written(original)) and not time.sleep(2) and now == written(original) and now, 30)
         log("with 16 MiB free on its disk, the app waits after", stalled, "lines, and the store has", len(lines(original)))
@@ -132,7 +134,11 @@ try:
             wrong.append("the app did not wait: the disk was not full enough")
         inside(original, "rm /filler")
 
-    if WHEN == "levels":
+    if WHEN == "missed":
+        until("the first lines in the store", lambda: len(lines(original)) >= FIRST)
+        agent(original, "STOP")
+
+    if WHEN in ("levels", "missed"):
         above = "original"
         for level in range(1, COPIES + 1):
             name = f"level-{level}"
@@ -140,9 +146,10 @@ try:
             machines[name] = cluster.copy(point, cluster.ready(point), name)
             parents[machines[name]] = machines[above]
             above = name
-        gone = machines.pop("original")
-        cluster.remove(gone)
-        log("the original is removed, and had sent nothing")
+        if WHEN == "levels":
+            gone = machines.pop("original")
+            cluster.remove(gone)
+            log("the original is removed, and had sent nothing")
     else:
         point = cluster.capture(original)
         boot = cluster.ready(point)
@@ -150,7 +157,7 @@ try:
             name = f"copy-{number + 1}"
             machines[name] = cluster.copy(point, boot, name)
             parents[machines[name]] = original
-    if WHEN in ("unread", "backlog"):
+    if WHEN in ("unread", "backlog", "missed"):
         for machine in machines.values():
             agent(machine, "CONT")
     if WHEN in ("unsent", "levels"):
@@ -188,10 +195,16 @@ try:
     tree = json.loads(forklore("tree", "--json"))
     if not checked["ok"]:
         wrong += checked["wrong"][:10]
-    drawn = {one["id"]: one["parent"] for one in tree["machines"]}
+    drawn = {one["id"]: (one["parent"], one["missed_between"]) for one in tree["machines"]}
     for machine, parent in parents.items():
-        if drawn.get(machine) != parent:
-            wrong.append(f"the tree has {machine} under {drawn.get(machine)}, not {parent}")
+        above, missed = drawn.get(machine, (None, False))
+        # Copied before its agent ran, a machine cannot be known. Then the tree has to say so.
+        nearest = parents.get(parent)
+        while missed and nearest and nearest != above:
+            nearest = parents.get(nearest)
+        if above != (nearest if missed else parent):
+            wrong.append(f"the tree has {machine} under {above} (missed: {missed}), not {parent}")
+    missed = sum(missed for _, missed in drawn.values())
     repeated = sum(certain.values()) - len(certain) + len(false)
     if lost:
         wrong.append(f"lost: {lost[:10]}")
@@ -207,6 +220,8 @@ try:
         wrong.append(f"only {sum(doubtful.values())} lines were in doubt: the agent was not held in time")
     if WHEN == "rotate" and sum(doubtful[f"line {n}"] for n in range(FIRST + 1, TURNED + 1)) != (TURNED - FIRST) * COPIES:
         wrong.append("the copy came after the agent had let the old file go")
+    if WHEN == "missed" and missed != COPIES - 1:
+        wrong.append(f"{missed} copies say that one before them was missed, not {COPIES - 1}")
     if WHEN == "full" and doubtful:
         wrong.append("lines are in doubt without a copy")
     result |= {
@@ -220,6 +235,7 @@ try:
         "proven_repeats_shown_once": checked["repeats"],
         "delivered_by_a_copy": rescued,
         "records": checked["records"],
+        "copies_under_the_nearest_known_one": missed,
         "reasons": dict(collections.Counter(why for one in kept for why in one["uncertain"])),
         "wrong": wrong,
         "ok": not wrong,

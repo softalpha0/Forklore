@@ -10,8 +10,8 @@ use crate::proto::forklore as wire;
 struct Ids(Mutex<Option<Id>>);
 
 impl Generation for Ids {
-    fn now(&self) -> Option<Id> {
-        *self.0.lock().unwrap()
+    fn life(&self) -> Option<generation::Life> {
+        self.0.lock().unwrap().map(|id| generation::Life { id, number: 0 })
     }
 }
 

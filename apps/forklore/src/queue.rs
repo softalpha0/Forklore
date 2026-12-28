@@ -8,6 +8,7 @@ use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
+use generation::Life;
 use prost::Message;
 use record::{Hash, Id, NO_PARENT, Record, Stretch};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -60,7 +61,7 @@ impl Queue {
                  source BLOB PRIMARY KEY, name TEXT NOT NULL, device INTEGER, inode INTEGER,
                  alone BLOB, epoch INTEGER NOT NULL, taken INTEGER NOT NULL, stretches TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS lives (
-                 n INTEGER PRIMARY KEY AUTOINCREMENT, generation BLOB NOT NULL UNIQUE, machine TEXT);",
+                 n INTEGER PRIMARY KEY AUTOINCREMENT, generation BLOB NOT NULL UNIQUE, number INTEGER NOT NULL, machine TEXT);",
         )?;
         Ok(Self { db, directory })
     }
@@ -158,29 +159,34 @@ impl Queue {
     }
 
     /// Notes the generation this memory lives in now. True when it was not known.
-    pub fn live(&self, generation: Id) -> Result<bool, Failure> {
+    pub fn live(&self, life: Life) -> Result<bool, Failure> {
         Ok(self
             .db
             .prepare_cached(
-                "INSERT INTO lives (generation) SELECT ?1
+                "INSERT INTO lives (generation, number) SELECT ?1, ?2
                  WHERE NOT EXISTS (SELECT 1 FROM lives WHERE generation = ?1)",
             )?
-            .execute([generation])?
+            .execute(params![life.id, life.number.cast_signed()])?
             > 0)
     }
 
     /// Notes which machine a generation is, as init said. The last word counts: a copy taken while
     /// init was speaking to the original hears the original's name first, and then its own.
-    pub fn named(&self, generation: Id, machine: &str) -> Result<(), Failure> {
-        self.live(generation)?;
-        self.db.execute("UPDATE lives SET machine = ? WHERE generation = ?", params![machine, generation])?;
+    pub fn named(&self, life: Life, machine: &str) -> Result<(), Failure> {
+        self.live(life)?;
+        self.db.execute("UPDATE lives SET machine = ? WHERE generation = ?", params![machine, life.id])?;
         Ok(())
     }
 
     pub fn lives(&self) -> Result<Vec<wire::Life>, Failure> {
-        let mut asked = self.db.prepare_cached("SELECT generation, machine FROM lives ORDER BY n")?;
-        let lives =
-            asked.query_map([], |row| Ok(wire::Life { generation: row.get(0)?, machine: row.get(1)? }))?;
+        let mut asked = self.db.prepare_cached("SELECT generation, machine, number FROM lives ORDER BY n")?;
+        let lives = asked.query_map([], |row| {
+            Ok(wire::Life {
+                generation: row.get(0)?,
+                machine: row.get(1)?,
+                number: row.get::<_, i64>(2)?.cast_unsigned(),
+            })
+        })?;
         Ok(lives.collect::<Result<_, _>>()?)
     }
 
@@ -311,10 +317,11 @@ mod tests {
     fn the_last_name_init_gave_a_generation_counts() {
         let directory = tempfile::tempdir().unwrap();
         let queue = Queue::open(&directory.path().join("queue.db")).unwrap();
-        queue.named([1; 16], "original").unwrap();
-        queue.named([2; 16], "original").unwrap();
-        queue.named([2; 16], "copy").unwrap();
-        assert!(!queue.live([2; 16]).unwrap());
+        let [first, second] = [1, 2].map(|number| Life { id: [number; 16], number: number.into() });
+        queue.named(first, "original").unwrap();
+        queue.named(second, "original").unwrap();
+        queue.named(second, "copy").unwrap();
+        assert!(!queue.live(second).unwrap());
         let names: Vec<_> = queue.lives().unwrap().into_iter().map(|life| life.machine.unwrap()).collect();
         assert_eq!(names, ["original", "copy"]);
     }

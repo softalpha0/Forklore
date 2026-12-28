@@ -175,7 +175,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
                 let count = count(member);
                 json!({
                     "id": member.id, "name": member.name, "from_point": member.point,
-                    "parent": member.parent, "heard": member.heard.map(time),
+                    "parent": member.parent, "missed_between": member.missed, "heard": member.heard.map(time),
                     "lines": count.lines, "uncertain": count.uncertain, "rescued": count.rescued,
                 })
             })
@@ -199,6 +199,9 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         }
         if rescued > 0 {
             label += &format!(", {rescued} delivered by a copy");
+        }
+        if member.missed {
+            label += "  (a copy in between was not seen)";
         }
         if member.heard.is_none() {
             label += "  (never heard from itself)";

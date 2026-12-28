@@ -57,7 +57,7 @@ flowchart LR
 1. **The id.** virtax gives a machine a new random generation id each time it starts it from a point, before its processors run. The agent reads it before and after taking each line, and both readings are in the record.
 2. **The record.** Each record holds the hash of the one before it, the id, a nonce, two clocks, where the line was, and the line. Its hash covers all of that. An inherited record has the same hash in every copy, so it is stored once.
 3. **Lines not read yet.** Every copy reads what was waiting in a pipe or a file, under its own id. A pipe and a log only grow at the end, so when the agent looks and sees N bytes, those bytes were written by then. Copies inherit that knowledge. A line in those bytes gets the same origin in every copy (id, source, position), and two certain records of one origin are one line. Without that proof both are kept, and the copy's is marked.
-4. **Who is who.** The collector pulls from a machine by its virtax id. Whoever answers is that machine, whatever its memory says.
+4. **Who is who.** The collector pulls from a machine by its virtax id. Whoever answers is that machine, whatever its memory says. virtax counts every copy in the machine's memory, so the agent notices when a copy in between was missed.
 5. **Order.** Lines are on the machine's disk before they leave the pipe. They are on the collector's disk before the machine lets them go.
 
 | Case | What happens |
@@ -184,6 +184,7 @@ The case from the feasibility checks where two copies wrote records with the sam
 - If a file is emptied and grows past its old size between two looks (10 ms), or is replaced while no agent runs, lines can be missed.
 - What is still in the app's own buffer is not covered. Neither are lines that no surviving machine holds.
 - A log file that was written elsewhere and then moved into place after a copy is taken as new. If it was written before the copy, each copy keeps its lines without a mark.
+- A machine that is copied in the first moments after it was started, before its agent could note its id, is not known to its copies. `tree` then shows them under the nearest machine that is known, with `a copy in between was not seen`. No line is lost by that.
 - A line longer than 16 KiB is kept in pieces.
 - **A full disk.** Lines wait on the machine's disk until the collector has them. The agent stops taking lines while less than 64 MiB of the disk is free (a tenth of it, on a disk under 640 MiB). Nothing is dropped: lines wait in the log file, or in the pipe. A pipe holds about 64 KiB, so an app that logs through one then waits too, until there is room.
 - The collector reads at most 4 MiB of one answer. An agent sends about 1 MiB at a time. A larger answer is refused whole, and nothing of it is stored.

@@ -14,6 +14,7 @@ NAMES = {
     ("busy", "pipe"): "App writes on during the copy, pipe",
     ("busy", "file"): "App writes on during the copy, file",
     ("levels", "pipe"): "Copy of a copy of a copy, original removed",
+    ("missed", "pipe"): "Copy of a copy of a copy, before any agent ran",
     ("full", "pipe"): "Disk nearly full, then room again, pipe",
 }
 found = [json.loads(path.read_text()) for path in pathlib.Path(sys.argv[1]).glob("*/result.json")]

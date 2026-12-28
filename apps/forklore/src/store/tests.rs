@@ -20,8 +20,8 @@ fn place() -> Place {
 fn line(parent: Hash, generation: Id, at: u64, body: &str) -> Record {
     struct Always(Id);
     impl generation::Generation for Always {
-        fn now(&self) -> Option<Id> {
-            Some(self.0)
+        fn life(&self) -> Option<generation::Life> {
+            Some(generation::Life { id: self.0, number: 0 })
         }
     }
     let end = at + body.len() as u64 + 1;
@@ -40,13 +40,14 @@ fn chain(mut parent: Hash, generation: Id, lines: &[(u64, &str)]) -> Vec<Record>
 }
 
 fn answer(lives: &[(Id, &str)], head: Hash, records: &[Record]) -> PullAnswer {
-    let life = |(generation, machine): &(Id, &str)| proto::Life {
+    let life = |(number, (generation, machine)): (usize, &(Id, &str))| proto::Life {
         generation: generation.to_vec(),
         machine: Some((*machine).to_owned()),
+        number: number as u64,
     };
     PullAnswer {
         generation: lives.last().map(|(generation, _)| generation.to_vec()),
-        lives: lives.iter().map(life).collect(),
+        lives: lives.iter().enumerate().map(life).collect(),
         head: records.last().map_or(head, Record::hash).to_vec(),
         records: records.iter().map(|record| wire::to_wire(record).encode_to_vec()).collect(),
     }
@@ -212,6 +213,22 @@ fn a_machine_that_slept_is_one_machine_in_the_tree() {
     let parents: Vec<_> =
         place.store.members().unwrap().into_iter().map(|member| (member.id, member.parent)).collect();
     assert_eq!(parents, [("original".into(), None), ("two".into(), Some("original".into()))]);
+}
+
+#[test]
+fn a_machine_that_was_copied_before_its_agent_looked_is_missed_and_the_tree_says_so() {
+    let mut place = place();
+    place.take("a", &[(G0, "a")], NO_PARENT, &[]);
+    // b was started from a and copied at once: c knows a, and that there was one more.
+    let mut told = answer(&[(G0, "a"), (G2, "c")], NO_PARENT, &[]);
+    told.lives[1].number = 2;
+    let c = Machine { id: "c".into(), name: String::new(), point: None };
+    place.store.take(&c, told).unwrap();
+    place.take("d", &[(G0, "a"), (G1, "d")], NO_PARENT, &[]);
+    let members = place.store.members().unwrap();
+    let found: Vec<_> =
+        members.iter().map(|one| (one.id.as_str(), one.parent.as_deref(), one.missed)).collect();
+    assert_eq!(found, [("a", None, false), ("c", Some("a"), true), ("d", Some("a"), false)]);
 }
 
 #[test]

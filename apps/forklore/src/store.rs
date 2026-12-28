@@ -46,6 +46,9 @@ pub struct Member {
     pub name: String,
     pub point: Option<String>,
     pub parent: Option<String>,
+    /// There was a machine between the parent and this one that no agent noted, so the parent is
+    /// only the nearest one that is known.
+    pub missed: bool,
     /// When it last answered, in nanoseconds; none for one that only its copies tell of.
     pub heard: Option<u64>,
 }
@@ -93,6 +96,7 @@ impl Store {
              -- What each machine's memory says it lived through, oldest first, with the names init gave.
              CREATE TABLE IF NOT EXISTS lives (
                  machine TEXT NOT NULL, n INTEGER NOT NULL, generation BLOB NOT NULL, named TEXT,
+                 number INTEGER NOT NULL,
                  PRIMARY KEY (machine, n));",
         )?;
         Ok(Self { db })
@@ -121,8 +125,14 @@ impl Store {
         tx.execute("DELETE FROM lives WHERE machine = ?", [&machine.id])?;
         for (n, life) in answer.lives.iter().enumerate() {
             tx.execute(
-                "INSERT INTO lives (machine, n, generation, named) VALUES (?, ?, ?, ?)",
-                params![machine.id, i64::try_from(n)?, wire::id(&life.generation)?, life.machine],
+                "INSERT INTO lives (machine, n, generation, named, number) VALUES (?, ?, ?, ?, ?)",
+                params![
+                    machine.id,
+                    i64::try_from(n)?,
+                    wire::id(&life.generation)?,
+                    life.machine,
+                    life.number.cast_signed()
+                ],
             )?;
         }
         let mut last = None;
@@ -210,6 +220,7 @@ impl Store {
                 name: row.get(1)?,
                 point: row.get(2)?,
                 parent: None,
+                missed: false,
                 heard: Some(row.get::<_, i64>(3)?.cast_unsigned()),
             })
         })?;
@@ -217,32 +228,44 @@ impl Store {
             let member = member?;
             members.insert(member.id.clone(), member);
         }
-        let mut asked = self.db.prepare("SELECT generation FROM lives WHERE machine = ? ORDER BY n")?;
+        let mut asked =
+            self.db.prepare("SELECT generation, number FROM lives WHERE machine = ? ORDER BY n")?;
         for id in members.keys().cloned().collect::<Vec<_>>() {
-            let lives = asked.query_map([&id], |row| row.get::<_, Id>(0))?;
+            let lives = asked
+                .query_map([&id], |row| Ok((row.get::<_, Id>(0)?, row.get::<_, i64>(1)?.cast_unsigned())))?;
             // The machines its memory was, one after another. A machine that slept and woke has
             // more than one generation, and is one machine still.
-            let mut line: Vec<String> = Vec::new();
+            let mut line: Vec<(String, bool)> = Vec::new();
+            let (mut before, mut missed) = (None, false);
             for life in lives {
-                if let Some(machine) = whose.get(&life?)
-                    && line.last() != Some(machine)
-                {
-                    line.push(machine.clone());
+                let (generation, number) = life?;
+                // A machine that booted counts from 0 again.
+                missed |= number != 0 && before.is_some_and(|before: u64| before.wrapping_add(1) != number);
+                before = Some(number);
+                let Some(machine) = whose.get(&generation) else {
+                    missed = true;
+                    continue;
+                };
+                if line.last().is_none_or(|(last, _)| last != machine) {
+                    line.push((machine.clone(), missed));
                 }
+                missed = false;
             }
-            if line.last() != Some(&id) {
-                line.push(id);
+            if line.last().is_none_or(|(last, _)| *last != id) {
+                line.push((id, false));
             }
-            for (at, one) in line.iter().enumerate() {
+            for (at, (one, missed)) in line.iter().enumerate() {
                 let member = members.entry(one.clone()).or_insert_with(|| Member {
                     id: one.clone(),
                     name: String::new(),
                     point: None,
                     parent: None,
+                    missed: false,
                     heard: None,
                 });
                 if at > 0 && member.parent.is_none() {
-                    member.parent = Some(line[at - 1].clone());
+                    member.parent = Some(line[at - 1].0.clone());
+                    member.missed = *missed;
                 }
             }
         }

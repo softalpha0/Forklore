@@ -55,8 +55,8 @@ impl Guest for Service {
                 r#"the config names no collector: {"collector": "ADDRESS", "files": []}"#,
             )
         })?;
-        if let Some(id) = shared.id.now() {
-            locked(&shared.queue).named(id, &machine).map_err(failed)?;
+        if let Some(life) = shared.id.life() {
+            locked(&shared.queue).named(life, &machine).map_err(failed)?;
         }
         let files = config["files"].as_array().into_iter().flatten();
         let files = files.filter_map(|path| path.as_str().map(str::to_owned)).collect();
@@ -87,23 +87,23 @@ impl Guest for Service {
 impl Agent for Service {
     async fn pull(&self, asked: Request<PullRequest>) -> Result<Response<PullAnswer>, Status> {
         let shared = &self.0;
-        let before = shared.id.now();
+        let before = shared.id.life();
         let answer = {
             let queue = locked(&shared.queue);
             if let Some(stored) = &asked.into_inner().stored {
                 queue.stored(stored).map_err(failed)?;
             }
-            if let Some(id) = before {
-                queue.live(id).map_err(failed)?;
+            if let Some(life) = before {
+                queue.live(life).map_err(failed)?;
             }
             PullAnswer {
-                generation: before.map(Vec::from),
+                generation: before.map(|life| life.id.to_vec()),
                 lives: queue.lives().map_err(failed)?,
                 head: queue.head().map_err(failed)?.to_vec(),
                 records: queue.oldest().map_err(failed)?,
             }
         };
-        if shared.id.now() != before {
+        if shared.id.life() != before {
             return Err(Status::unavailable("the machine was copied meanwhile: ask again"));
         }
         Ok(Response::new(answer))

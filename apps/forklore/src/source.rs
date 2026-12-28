@@ -498,9 +498,10 @@ impl Taker {
 
     /// Goes once over every source. True when anything was taken.
     pub fn pass(&mut self) -> bool {
-        let generation = self.desk.id.now();
+        let life = self.desk.id.life();
+        let generation = life.map(|life| life.id);
         if generation != self.generation {
-            let noted = generation.map_or(Ok(true), |id| locked(&self.desk.queue).live(id));
+            let noted = life.map_or(Ok(true), |life| locked(&self.desk.queue).live(life));
             match noted {
                 Ok(_) => {
                     self.generation = generation;

@@ -68,6 +68,7 @@ jobs:
           - { when: busy, source: pipe, copies: 5, hooks: "on" }
           - { when: busy, source: file, copies: 5, hooks: "on" }
           - { when: levels, source: pipe, copies: 3, hooks: "off" }
+          - { when: missed, source: pipe, copies: 3, hooks: "off" }
     env:
       WHEN: ${{ matrix.when }}
       SOURCE: ${{ matrix.source }}

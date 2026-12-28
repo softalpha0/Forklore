@@ -223,8 +223,8 @@ mod tests {
 
     struct Ids(std::sync::Mutex<Vec<Option<Id>>>);
     impl generation::Generation for Ids {
-        fn now(&self) -> Option<Id> {
-            self.0.lock().unwrap().remove(0)
+        fn life(&self) -> Option<generation::Life> {
+            self.0.lock().unwrap().remove(0).map(|id| generation::Life { id, number: 0 })
         }
     }
 

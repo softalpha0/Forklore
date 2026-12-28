@@ -27,6 +27,8 @@ message Life {
   bytes generation = 1;
   // The machine it was, as init told the agent; none when it was not told in time.
   optional string machine = 2;
+  // One more than that of the life before it, unless one was missed in between.
+  uint64 number = 3;
 }
 
 message Record {
