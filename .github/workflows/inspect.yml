@@ -3,7 +3,7 @@
 name: inspect
 on:
   push:
-    branches: [gates/tuesday]
+    branches: [gates/tuesday, collector]
     paths: [.github/workflows/inspect.yml]
 permissions:
   contents: read
@@ -65,3 +65,28 @@ jobs:
           for key in ("rounds", "copies", "new records read", "same nonce and clocks", "same hash with the parent in it",
                       "cut records", "cut records with another machine's hash"):
               print(f"TOTAL {key}: {total[key]}")
+
+  # The raw records behind run 5's finding, printed whole so that they outlive the run's artifacts:
+  # from the first record all three machines inherited to a few past the two identical pairs.
+  keep:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate2-2cpu-b
+          path: raw
+          run-id: 52391649736
+          github-token: ${{ github.token }}
+      - shell: python3 -I {0}
+        run: |
+          import csv, glob, gzip
+          path, = glob.glob("raw/**/round-05.csv.gz", recursive=True)
+          with gzip.open(path, "rt", newline="") as file:
+              rows = [row for row in csv.DictReader(file) if row["machine"] in ("original", "r05-c02", "r05-c10")]
+          start = max(min(int(row["sequence"]) for row in rows if row["machine"] == name) for name in {row["machine"] for row in rows})
+          print("----- begin round-05-raw.csv")
+          print(",".join(rows[0]))
+          for row in rows:
+              if start <= int(row["sequence"]) < start + 64 + 460:
+                  print(",".join(row.values()))
+          print("----- end round-05-raw.csv")

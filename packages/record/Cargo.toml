@@ -1,0 +1,14 @@
+[package]
+name = "record"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "One log line as Forklore keeps it, its hash, and what can be proved about where it came from."
+
+[dependencies]
+generation = { path = "../generation" }
+libc = "0.2"
+sha2 = "0.10"
+
+[lints]
+workspace = true

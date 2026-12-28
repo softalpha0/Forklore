@@ -1,0 +1,8 @@
+{
+  "when": "unread",
+  "source": "pipe",
+  "copies": 5,
+  "hooks": "off",
+  "ok": false,
+  "error": "vx machine exec --no-terminal mch_4fd02edc86c0df0c6c33 -- sh -c kill -STOP $(pgrep -f '[f]orklore agent'): exit 1: sh: you need to specify whom to kill "
+}

@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["apps/forklore", "packages/generation", "packages/record", "tests/writer"]
+# The feasibility gates are a program of their own, kept as they were run.
+exclude = ["gates"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+strip = true

@@ -1,0 +1,8 @@
+{
+  "when": "full",
+  "source": "pipe",
+  "copies": 0,
+  "hooks": "off",
+  "ok": false,
+  "error": "vx machine exec --no-terminal mch_b973a49a2a0440eb1da7 -- sh -c dd if=/dev/zero of=/filler bs=1M count=$(( $(df -Pm / | awk 'NR==2{print $4}') - 16 )); df -Pm /; rm -f /truth.until: no answer in 60 s"
+}

@@ -1,0 +1,12 @@
+[package]
+name = "generation"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Reads virtax's generation id: what tells a copied machine from its original."
+
+[dependencies]
+libc = "0.2"
+
+[lints]
+workspace = true
