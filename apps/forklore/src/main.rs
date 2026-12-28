@@ -4,12 +4,14 @@
 //!   forklore agent                 in a machine: the guest service
 //!   forklore collector             on the host: the host service
 //!   forklore logs | tree | check   on the host: read the store
+//!   forklore page                  on the host: the same as a web page
 //!   forklore rollback | undone     on the host: go back to a point, and say what is undone
 
 mod agent;
 mod attach;
 mod collector;
 mod kill;
+mod page;
 mod queue;
 mod rollback;
 mod run;
@@ -39,6 +41,9 @@ forklore logs MACHINE [--json]     a machine's whole history, from before it was
 forklore logs --all [--json]       every line of every machine, each once
 forklore tree [--json]             which machine was copied from which
 forklore check [--json]            checks every hash and every parent in the store
+forklore page [--listen 127.0.0.1:8080]
+                                   the tree and every machine's lines as a web page
+forklore page --save FILE          the same as one file, to open anywhere
 forklore rollback MACHINE POINT [--name NAME] [--vx PATH]
                                    stops the machine, starts one from the point in its place, and
                                    marks what was written after the point as undone
@@ -58,6 +63,7 @@ fn main() {
         Some("logs") => show::logs(rest),
         Some("tree") => show::tree(rest),
         Some("check") => show::check(rest),
+        Some("page") => page::show(rest),
         Some("rollback") => rollback::rollback(rest),
         Some("undone") => rollback::undone(rest),
         _ => Err(USAGE.into()),

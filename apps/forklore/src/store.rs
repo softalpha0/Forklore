@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use prost::Message;
 use record::{Hash, Id, NO_PARENT, Origin, Record};
-use rusqlite::{Connection, OpenFlags, Row, Transaction, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, Transaction, params};
 
 use crate::Failure;
 use crate::proto::forklore::{self as proto, PullAnswer};
@@ -234,6 +234,28 @@ impl Store {
     /// Every line of every machine, each once, in the order they came.
     pub fn all(&self) -> Result<Vec<Stored>, Failure> {
         self.records("WHERE repeat_of IS NULL ORDER BY n", [])
+    }
+
+    /// Every record in the order it came, repeats too, and each machine's last one.
+    pub fn everything(&self) -> Result<(Vec<Stored>, HashMap<String, Hash>), Failure> {
+        let mut asked = self.db.prepare("SELECT id, head FROM machines")?;
+        let heads = asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok((self.records("ORDER BY n", [])?, heads.collect::<Result<_, _>>()?))
+    }
+
+    /// For a store saved from a test run: the run's address, and what it shows.
+    pub fn recorded(&self) -> Result<Option<(String, String)>, Failure> {
+        let there: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'recorded')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !there {
+            return Ok(None);
+        }
+        let asked =
+            self.db.query_row("SELECT run, about FROM recorded", [], |row| Ok((row.get(0)?, row.get(1)?)));
+        Ok(asked.optional()?)
     }
 
     /// A machine's whole history: from its last record back, parent by parent, to the first record

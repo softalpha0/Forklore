@@ -91,6 +91,23 @@ jobs:
         with:
           name: ${{ matrix.when }}-${{ matrix.source }}-${{ matrix.copies }}-hooks-${{ matrix.hooks }}
 
+  story:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COPIES: 8
+      HOOKS: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/cluster
+      - name: Copy, roll back and rescue
+        run: python3 -B tests/machines/story.py
+      - uses: ./.github/actions/save
+        if: always()
+        with:
+          name: story
+
   kills:
     needs: build
     name: kill-${{ matrix.who }}-${{ matrix.where }}
