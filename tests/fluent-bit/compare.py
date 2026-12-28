@@ -177,7 +177,7 @@ result = {
 try:
     # virtax makes disks only from public registries, and from those it has a sign-in for. The one on
     # this runner asks for none, so what these say does not matter.
-    run("registry-credential", "create", f"{ADDRESS}:5000", "--username", "none", "--password", "none")
+    run("registry-credential", "create", f"{ADDRESS}:5000", "--username", "none", "--password-stdin", stdin=b"none")
     cluster = Cluster([f"{ADDRESS}:5000/fluent-bit:test"])
     # Green when the case ran to its end, whatever it found.
     result |= (kills if WHEN in ("agent", "central", "machine") else copies)(cluster) | {"ok": True}
