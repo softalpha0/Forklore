@@ -177,6 +177,7 @@ impl Pipe {
             source,
             name,
             file: None,
+            alone: None,
             epoch: 0,
             taken: consumed,
             stretches: Vec::new(),
@@ -298,6 +299,7 @@ impl Followed {
             source: record::random(),
             name: path.clone(),
             file: None,
+            alone: None,
             epoch: 0,
             taken: 0,
             stretches: Vec::new(),
@@ -305,16 +307,35 @@ impl Followed {
         Ok(Self { path, file: None, place, replaced: None })
     }
 
-    /// The file starts again from its beginning: all in it came after the last look at it before.
-    fn again(&mut self, file: Option<(u64, u64)>) {
-        let last = self.place.stretches.last().and_then(|last| last.generation);
+    /// What comes next is read from the beginning of a file. `none_yet` is the generation in which a
+    /// look last proved that none of it was written yet: a later one may have been copied since.
+    fn again(&mut self, file: Option<(u64, u64)>, none_yet: Option<Id>) {
         self.place.file = file;
         self.place.epoch += 1;
         self.place.taken = 0;
-        self.place.stretches = last
+        self.place.stretches = none_yet
             .map(|generation| Stretch { generation: Some(generation), end: 0, maybe_old: false })
             .into_iter()
             .collect();
+    }
+
+    /// Whether another file has taken this one's path. While none has, this generation is noted as
+    /// one in which nothing of the next file was written.
+    fn replaced(&mut self, desk: &Desk) -> Result<bool, Failure> {
+        let mut other = false;
+        let (generation, _) = desk.look(|| {
+            other = match std::fs::metadata(&self.path) {
+                Ok(at) => Some(identity(&at)) != self.place.file,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+                Err(error) => return Err(error),
+            };
+            Ok(0)
+        })?;
+        if !other && generation != self.place.alone {
+            let next = Place { alone: generation, ..self.place.clone() };
+            desk.keep(&mut self.place, next, &[])?;
+        }
+        Ok(other)
     }
 
     fn open(&mut self, desk: &Desk) -> Result<bool, Failure> {
@@ -341,7 +362,7 @@ impl Followed {
                     "{} was replaced while no agent ran: what was left of the old file is not read",
                     self.path
                 );
-                self.again(Some(found));
+                self.again(Some(found), self.place.alone);
             }
             Some(_) => {}
         }
@@ -356,11 +377,13 @@ impl Followed {
         let Some(file) = &self.file else { return Ok(Step::Idle) };
         let (generation, size) = desk.look(|| Ok(file.metadata()?.len()))?;
         if size < self.place.taken {
-            self.again(self.place.file);
+            // Emptied after the last look at it.
+            let last = self.place.stretches.last().and_then(|last| last.generation);
+            self.again(self.place.file, last);
         }
         desk.note(&mut self.place, generation, size)?;
 
-        let other = std::fs::metadata(&self.path).is_ok_and(|at| Some(identity(&at)) != self.place.file);
+        let other = self.replaced(desk)?;
         let let_go = other && self.replaced.is_some_and(|since| since.elapsed() > REPLACED);
         let left = size.saturating_sub(self.place.taken);
         let Some(file) = &self.file else { return Ok(Step::Idle) };
@@ -375,7 +398,7 @@ impl Followed {
         if let_go {
             self.file = None;
             self.replaced = None;
-            self.again(None);
+            self.again(None, self.place.alone);
             return Ok(Step::Took);
         }
         if other && self.replaced.is_none() {

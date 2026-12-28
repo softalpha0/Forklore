@@ -29,6 +29,8 @@ pub struct Place {
     pub name: String,
     /// A file's device and inode; none for a pipe, or while there is no file.
     pub file: Option<(u64, u64)>,
+    /// The generation in which a look last found no other file at this one's path.
+    pub alone: Option<Id>,
     pub epoch: u64,
     /// Every byte before it is in a record.
     pub taken: u64,
@@ -49,7 +51,7 @@ impl Queue {
                  n INTEGER PRIMARY KEY AUTOINCREMENT, hash BLOB NOT NULL UNIQUE, record BLOB NOT NULL);
              CREATE TABLE IF NOT EXISTS sources (
                  source BLOB PRIMARY KEY, name TEXT NOT NULL, device INTEGER, inode INTEGER,
-                 epoch INTEGER NOT NULL, taken INTEGER NOT NULL, stretches TEXT NOT NULL);
+                 alone BLOB, epoch INTEGER NOT NULL, taken INTEGER NOT NULL, stretches TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS lives (
                  n INTEGER PRIMARY KEY AUTOINCREMENT, generation BLOB NOT NULL UNIQUE, machine TEXT);",
         )?;
@@ -74,13 +76,14 @@ impl Queue {
             tx.execute("INSERT OR REPLACE INTO head (one, hash) VALUES (1, ?)", [hash])?;
         }
         tx.execute(
-            "INSERT OR REPLACE INTO sources (source, name, device, inode, epoch, taken, stretches)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO sources (source, name, device, inode, alone, epoch, taken, stretches)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             params![
                 place.source,
                 place.name,
                 place.file.map(|file| file.0.cast_signed()),
                 place.file.map(|file| file.1.cast_signed()),
+                place.alone,
                 place.epoch.cast_signed(),
                 place.taken.cast_signed(),
                 stretches_to_text(&place.stretches),
@@ -101,7 +104,7 @@ impl Queue {
 
     fn place_where(&self, what: &str, with: impl rusqlite::Params) -> Result<Option<Place>, Failure> {
         let sql = format!(
-            "SELECT source, name, device, inode, epoch, taken, stretches FROM sources WHERE {what} LIMIT 1"
+            "SELECT source, name, device, inode, alone, epoch, taken, stretches FROM sources WHERE {what} LIMIT 1"
         );
         let found = self
             .db
@@ -111,14 +114,16 @@ impl Queue {
                     row.get::<_, [u8; 16]>(0)?,
                     row.get(1)?,
                     file.map(|(device, inode)| (device.cast_unsigned(), inode.cast_unsigned())),
-                    row.get::<_, i64>(4)?.cast_unsigned(),
+                    row.get(4)?,
                     row.get::<_, i64>(5)?.cast_unsigned(),
-                    row.get::<_, String>(6)?,
+                    row.get::<_, i64>(6)?.cast_unsigned(),
+                    row.get::<_, String>(7)?,
                 ))
             })
             .optional()?;
-        let Some((source, name, file, epoch, taken, stretches)) = found else { return Ok(None) };
-        Ok(Some(Place { source, name, file, epoch, taken, stretches: stretches_from_text(&stretches)? }))
+        let Some((source, name, file, alone, epoch, taken, stretches)) = found else { return Ok(None) };
+        let stretches = stretches_from_text(&stretches)?;
+        Ok(Some(Place { source, name, file, alone, epoch, taken, stretches }))
     }
 
     /// Notes the generation this memory lives in now. True when it was not known.
@@ -207,6 +212,7 @@ mod tests {
             source: [1; 16],
             name: "/var/log/app.log".into(),
             file: Some((5, u64::MAX)),
+            alone: Some([0x0e; 16]),
             epoch: 2,
             taken: 77,
             stretches: vec![
