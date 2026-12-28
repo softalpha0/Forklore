@@ -184,14 +184,14 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
             .map(|member| {
                 let count = count(member);
                 json!({
-                    "id": member.id, "name": member.name, "from_point": member.point,
+                    "id": member.id, "name": member.name,
                     "parent": member.parent, "missed_between": member.missed, "heard": member.heard.map(time),
                     "lines": count.lines, "uncertain": count.uncertain, "rescued": count.rescued,
                     "undone": count.undone,
                 })
             })
             .collect();
-        let one = |one: &Rollback| json!({ "machine": one.machine, "point": one.point, "went_on_as": one.successor });
+        let one = |one: &Rollback| json!({ "machine": one.machine, "point": one.point, "goes_on_as": one.successor });
         let rollbacks: Vec<_> = undone.rollbacks.iter().map(one).collect();
         println!(
             "{}",
@@ -223,11 +223,11 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
             label += &format!(", {taken_back} undone");
         }
         for one in undone.rollbacks.iter().filter(|one| one.machine == member.id) {
-            label += &format!("  (rolled back to {}", one.point);
-            label += &match &one.successor {
-                Some(successor) => format!(", goes on as {successor})"),
-                None => ": no machine from it has reported yet)".to_owned(),
-            };
+            label += "  (rolled back";
+            if let Some(point) = &one.point {
+                label += &format!(" to {point}");
+            }
+            label += &format!(", goes on as {})", one.successor);
         }
         if member.heard.is_none() {
             label += "  (never heard from itself)";

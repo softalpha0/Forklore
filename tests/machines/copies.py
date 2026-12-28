@@ -79,7 +79,7 @@ try:
     if WHEN == "rotate":
         until("the first lines in the store", lambda: len(lines(original)) >= FIRST)
         # The agent holds on to the old file for a second, and the copy has to come before that.
-        inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /truth.until; "
+        inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /until.part; mv /until.part /truth.until; "
                          f"while [ $(wc -l < /truth) -lt {TURNED} ]; do sleep 0.01; done")
     if WHEN == "full":
         # Taken, not written: how long that takes does not depend on the runner's disk.

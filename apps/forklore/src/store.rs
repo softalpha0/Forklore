@@ -24,8 +24,6 @@ pub struct Store {
 pub struct Machine {
     pub id: String,
     pub name: String,
-    /// The point it was started from.
-    pub point: Option<String>,
 }
 
 /// A record as it is stored.
@@ -50,8 +48,9 @@ impl Stored {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rollback {
     pub machine: String,
-    pub point: String,
-    pub successor: Option<String>,
+    pub successor: String,
+    /// The point it went on from, when Forklore did the rollback.
+    pub point: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -80,7 +79,6 @@ pub fn line_of<'a>(members: &'a [Member], id: &'a str) -> Vec<&'a str> {
 pub struct Member {
     pub id: String,
     pub name: String,
-    pub point: Option<String>,
     pub parent: Option<String>,
     /// There was a machine between the parent and this one that no agent noted, so the parent is
     /// only the nearest one that is known.
@@ -124,7 +122,7 @@ impl Store {
              CREATE INDEX IF NOT EXISTS origins ON records (origin, source, epoch, start);
              -- head: the machine's last record. heard: when it last answered.
              CREATE TABLE IF NOT EXISTS machines (
-                 id TEXT PRIMARY KEY, name TEXT NOT NULL, point TEXT, head BLOB NOT NULL, heard INTEGER NOT NULL);
+                 id TEXT PRIMARY KEY, name TEXT NOT NULL, head BLOB NOT NULL, heard INTEGER NOT NULL);
              -- Which machine a generation is, from pulls: the machine that virtax reached by its id
              -- answered with it. Should two machines ever answer with one, whose it is is not known.
              CREATE TABLE IF NOT EXISTS generations (
@@ -134,11 +132,11 @@ impl Store {
                  machine TEXT NOT NULL, n INTEGER NOT NULL, generation BLOB NOT NULL, named TEXT,
                  number INTEGER NOT NULL,
                  PRIMARY KEY (machine, n));
-             -- What people said was undone: what the machine wrote after the point. The successor is
-             -- the machine that went on from there; none when it is not known yet.
+             -- What people said was undone: what the machine wrote and its successor does not have. The
+             -- successor went on from an earlier point, which is known when Forklore did the rollback.
              CREATE TABLE IF NOT EXISTS undone (
-                 machine TEXT NOT NULL, point TEXT NOT NULL, successor TEXT, at INTEGER NOT NULL,
-                 PRIMARY KEY (machine, point));",
+                 machine TEXT NOT NULL, successor TEXT NOT NULL, point TEXT, at INTEGER NOT NULL,
+                 PRIMARY KEY (machine, successor));",
         )?;
         Ok(Self { db })
     }
@@ -161,20 +159,21 @@ impl Store {
         Ok(Self { db })
     }
 
-    /// Notes that what `machine` wrote after `point` is undone.
-    pub fn undo(&self, machine: &str, point: &str, successor: Option<&str>) -> Result<(), Failure> {
+    /// Notes that `successor` goes on in the place of `machine`, from an earlier point.
+    pub fn undo(&self, machine: &str, successor: &str, point: Option<&str>) -> Result<(), Failure> {
         self.db.execute(
-            "INSERT INTO undone (machine, point, successor, at) VALUES (?, ?, ?, ?)
-             ON CONFLICT DO UPDATE SET successor = coalesce(excluded.successor, successor)",
-            params![machine, point, successor, now()],
+            "INSERT INTO undone (machine, successor, point, at) VALUES (?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET point = coalesce(point, excluded.point)",
+            params![machine, successor, point, now()],
         )?;
         Ok(())
     }
 
     /// Takes such a note back. False when there was none.
-    pub fn redo(&self, machine: &str, point: &str) -> Result<bool, Failure> {
-        let gone =
-            self.db.execute("DELETE FROM undone WHERE machine = ? AND point = ?", params![machine, point])?;
+    pub fn redo(&self, machine: &str, successor: &str) -> Result<bool, Failure> {
+        let gone = self
+            .db
+            .execute("DELETE FROM undone WHERE machine = ? AND successor = ?", params![machine, successor])?;
         Ok(gone > 0)
     }
 
@@ -215,8 +214,8 @@ impl Store {
             None => wire::hash(&answer.head)?,
         };
         tx.execute(
-            "INSERT OR REPLACE INTO machines (id, name, point, head, heard) VALUES (?, ?, ?, ?, ?)",
-            params![machine.id, machine.name, machine.point, head, now()],
+            "INSERT OR REPLACE INTO machines (id, name, head, heard) VALUES (?, ?, ?, ?)",
+            params![machine.id, machine.name, head, now()],
         )?;
         if last.is_some() {
             crate::kill::at("collector-storing");
@@ -305,15 +304,14 @@ impl Store {
     pub fn members(&self) -> Result<Vec<Member>, Failure> {
         let whose = self.whose()?;
         let mut members = BTreeMap::new();
-        let mut asked = self.db.prepare("SELECT id, name, point, heard FROM machines ORDER BY id")?;
+        let mut asked = self.db.prepare("SELECT id, name, heard FROM machines ORDER BY id")?;
         let known = asked.query_map([], |row| {
             Ok(Member {
                 id: row.get(0)?,
                 name: row.get(1)?,
-                point: row.get(2)?,
                 parent: None,
                 missed: false,
-                heard: Some(row.get::<_, i64>(3)?.cast_unsigned()),
+                heard: Some(row.get::<_, i64>(2)?.cast_unsigned()),
             })
         })?;
         for member in known {
@@ -350,7 +348,6 @@ impl Store {
                 let member = members.entry(one.clone()).or_insert_with(|| Member {
                     id: one.clone(),
                     name: String::new(),
-                    point: None,
                     parent: None,
                     missed: false,
                     heard: None,
@@ -367,19 +364,11 @@ impl Store {
     /// Which lines are undone. A machine that went on from the point has all that was recorded before
     /// it, so what the undone machine wrote and that one does not have came after the point.
     pub fn undone(&self, whose: &HashMap<Id, String>, members: &[Member]) -> Result<Undone, Failure> {
-        let mut asked = self.db.prepare("SELECT machine, point, successor FROM undone ORDER BY at")?;
+        let mut asked = self.db.prepare("SELECT machine, successor, point FROM undone ORDER BY at")?;
         let rows = asked.query_map([], |row| {
-            Ok(Rollback { machine: row.get(0)?, point: row.get(1)?, successor: row.get(2)? })
+            Ok(Rollback { machine: row.get(0)?, successor: row.get(1)?, point: row.get(2)? })
         })?;
-        let mut undone = Undone::default();
-        for row in rows {
-            let mut one = row?;
-            if one.successor.is_none() {
-                let from = |member: &&Member| member.point.as_ref() == Some(&one.point);
-                one.successor = members.iter().find(from).map(|member| member.id.clone());
-            }
-            undone.rollbacks.push(one);
-        }
+        let mut undone = Undone { rollbacks: rows.collect::<Result<_, _>>()?, ..Undone::default() };
         let mut authors: HashMap<&str, Vec<Hash>> = HashMap::new();
         let all = if undone.rollbacks.is_empty() { Vec::new() } else { self.all()? };
         for one in &all {
@@ -389,15 +378,16 @@ impl Store {
         }
         for one in &undone.rollbacks {
             let heard = |id: &String| members.iter().any(|member| member.id == *id && member.heard.is_some());
-            let Some(successor) = one.successor.as_ref().filter(|id| heard(id)) else { continue };
-            let (history, true) = self.history(successor)? else { continue };
+            if !heard(&one.successor) {
+                continue;
+            }
+            let (history, true) = self.history(&one.successor)? else { continue };
             let went_on: HashSet<Hash> = history.iter().map(Stored::line).collect();
             // A machine that was itself a rollback's successor takes back what the one before it wrote.
             let mut line = vec![one.machine.as_str()];
             let mut at = 0;
             while at < line.len() {
-                let before =
-                    undone.rollbacks.iter().filter(|other| other.successor.as_deref() == Some(line[at]));
+                let before = undone.rollbacks.iter().filter(|other| other.successor == line[at]);
                 let before: Vec<_> = before.map(|other| other.machine.as_str()).collect();
                 line.extend(before.into_iter().filter(|id| !line.contains(id)).collect::<Vec<_>>());
                 at += 1;

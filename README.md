@@ -17,6 +17,7 @@ A machine that virtax starts from a point has the memory of the machine the poin
 - Stores each line once, however many copies hold it.
 - Shows any machine's whole history, from before it was copied too.
 - Has a copy deliver the lines of an original that is gone, under the original's name.
+- Marks what a rolled-back machine wrote after the point as `undone`, and keeps it.
 - Never drops a line it is unsure about. It keeps the line, marks it `uncertain` and says why.
 
 From [a real run](https://github.com/softalpha0/Forklore/actions/runs/52396374484) ([saved](evidence/run-52396374484/levels-pipe-3-hooks-off/)): a copy of a copy of a copy, whose original was removed before it had sent anything.
@@ -177,7 +178,20 @@ To total the saved runs: `python3 -B gates/scripts/report.py 52387936600 5238907
 
 Create machines with `--service forklore --config 'forklore={"collector": "10.64.255.250", "files": ["/var/log/app.log"]}'`. An app that logs to its output is started with `/virtax/services/forklore/bin/forklore run -- COMMAND`.
 
-Then, on the host, `sudo forklore tree`, `sudo forklore logs MACHINE` and `sudo forklore check`. Each takes `--json`.
+Then, on the host, as root:
+
+| Command | What it does |
+|---|---|
+| `forklore tree` | Shows which machine was copied from which |
+| `forklore logs MACHINE` | Shows a machine's whole history. `--all` shows every line of every machine |
+| `forklore check` | Checks every hash and every parent in the store |
+| `forklore page` | Shows the same as a web page on `127.0.0.1:8080`, to this computer only. `--save FILE` makes one file of it that opens anywhere |
+| `forklore rollback MACHINE POINT` | Stops the machine and starts a new one from its point. What it wrote since then is marked `undone` |
+| `forklore undone OLD --by NEW` | Only marks, for a rollback you made yourself: NEW goes on in the place of OLD. `--not` takes the mark back |
+
+`tree`, `logs` and `check` take `--json`. `rollback` runs virtax's own `vx`, so it needs `VIRTAX_API` and `VIRTAX_API_KEY` (`sudo -E`), and `--vx PATH` where `vx` is not on root's path.
+
+To virtax a rollback and a copy are the same thing: a machine started from a point. Only you know which one you meant, so Forklore never guesses. Undone lines are never deleted.
 
 ## Testing
 
@@ -203,6 +217,9 @@ The case from the feasibility checks where two copies wrote records with the sam
 - **A full disk.** Lines wait on the machine's disk until the collector has them. The agent stops taking lines while less than 64 MiB of the disk is free (a tenth of it, on a disk under 640 MiB). Nothing is dropped: lines wait in the log file, or in the pipe. A pipe holds about 64 KiB, so an app that logs through one then waits too, until there is room.
 - The collector reads at most 4 MiB of one answer. An agent sends about 1 MiB at a time. A larger answer is refused whole, and nothing of it is stored.
 - Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
+- `forklore rollback` takes on machines with one disk. The new machine has a new id and a new address. The old one stays, stopped, with its disk.
+- A line that the agent had not read yet at the point is in both machines after a rollback: `undone` in the old one, `uncertain` in the new one.
+- The web page reads the whole store at once. It is made for looking at tests and small clusters, not at millions of lines.
 - We tested on one server only. Moving a running machine between servers is not tested.
 - If the server itself restarts suddenly, lines not yet saved to disk are lost.
 
@@ -214,6 +231,7 @@ The case from the feasibility checks where two copies wrote records with the sam
 | `packages/generation` | Reads the generation id |
 | `packages/record` | The record, its hash, and what proves two lines are one |
 | `tests/machines`, `tests/writer` | The tests on real machines, and their app |
+| `tests/fluent-bit` | Fluent Bit's config, and its test |
 | `gates` | The feasibility checks, as they were run |
 | `evidence` | Every saved run, failures too |
 

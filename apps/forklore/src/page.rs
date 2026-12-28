@@ -69,8 +69,7 @@ fn data(store: &Store) -> Result<Value, Failure> {
         .rollbacks
         .iter()
         .map(|one| {
-            let next = one.successor.as_deref().and_then(|next| machine.get(next));
-            json!({ "machine": machine.get(one.machine.as_str()), "next": next })
+            json!({ "machine": machine.get(one.machine.as_str()), "next": machine.get(one.successor.as_str()) })
         })
         .collect();
     let recorded = store.recorded()?.map(|(run, about)| json!({ "run": run, "about": about }));

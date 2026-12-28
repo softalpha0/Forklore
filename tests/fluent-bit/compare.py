@@ -103,7 +103,7 @@ def copies(cluster):
         until("a try", lambda: b"failed to flush chunk" in inside(original, "cat /fluent-bit.log"))
     if WHEN == "rotate":
         until("the first lines to arrive", lambda: len(arrived()) >= FIRST)
-        inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /truth.until; "
+        inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /until.part; mv /until.part /truth.until; "
                          f"while [ $(wc -l < /truth) -lt {TURNED} ]; do sleep 0.01; done")
     if WHEN == "levels":
         above = original

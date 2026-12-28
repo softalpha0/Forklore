@@ -68,7 +68,8 @@ def killed_part(cluster, number, source):
                 if what == "copy":
                     point = cluster.capture(original)
                 elif WHO == "agent":
-                    agent(original, "KILL")
+                    # While the machine is held still for the copy, nothing can be told to it.
+                    until("the kill", lambda: agent(original, "KILL") or True, 10, 0.02)
                 else:
                     kill_collector()
             machines["copy"] = cluster.copy(point, cluster.ready(point), f"round-{number}-copy")

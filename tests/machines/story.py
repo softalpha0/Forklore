@@ -33,7 +33,8 @@ wrong, events = [], set()
 
 
 def up_to(machine, line):
-    inside(machine, f"echo {line} > /truth.until")
+    # Put there whole: the app must not find the file empty.
+    inside(machine, f"echo {line} > /until.part && mv /until.part /truth.until")
     until(f"line {line}", lambda: len([one for one in truth(machine) if one != ["done"]]) >= line)
 
 
@@ -124,14 +125,14 @@ try:
     up_to(again, 68)
     stored(again, 68)
     expect("undone lines of web-4 before anyone said so:", undone(four), 0)
-    forklore("undone", four, "--after", point)
+    forklore("undone", four, "--by", again)
     expect("undone lines of web-4:", undone(four), 5)
-    forklore("undone", four, "--after", point, "--not")
+    forklore("undone", four, "--by", again, "--not")
     expect("undone lines of web-4 after the mark was taken back:", undone(four), 0)
-    forklore("undone", four, "--after", point)
+    forklore("undone", four, "--by", again)
     try:
-        forklore("undone", one, "--after", point)
-        wrong.append("web-1 was marked as undone after a point of web-4")
+        forklore("undone", one, "--by", again)
+        wrong.append("web-1 was marked as undone by a copy of web-4")
     except Failed as error:
         log("refused, as it should be:", error)
 

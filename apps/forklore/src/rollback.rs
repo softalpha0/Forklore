@@ -21,7 +21,7 @@ struct Asked {
     store: String,
     vx: String,
     name: Option<String>,
-    after: Option<String>,
+    by: Option<String>,
     not: bool,
 }
 
@@ -31,7 +31,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
         store: STORE.to_owned(),
         vx: "vx".to_owned(),
         name: None,
-        after: None,
+        by: None,
         not: false,
     };
     let mut args = args.iter();
@@ -41,7 +41,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             "--store" => asked.store = value()?,
             "--vx" => asked.vx = value()?,
             "--name" => asked.name = Some(value()?),
-            "--after" => asked.after = Some(value()?),
+            "--by" => asked.by = Some(value()?),
             "--not" => asked.not = true,
             flag if flag.starts_with('-') => return Err(format!("{flag} is not known").into()),
             word => asked.words.push(word.to_owned()),
@@ -89,7 +89,7 @@ fn boot_disk(point: &Value) -> Result<&str, Failure> {
     match point["disks"].as_array().map(Vec::as_slice) {
         Some([only]) => text(only, "disk"),
         _ => Err("this rolls back machines with one disk only: go back with vx, \
-                  and mark it with `forklore undone`"
+                  and mark it with `forklore undone OLD --by NEW`"
             .into()),
     }
 }
@@ -139,7 +139,7 @@ pub fn rollback(args: &[String]) -> Result<i32, Failure> {
         format!("{} is stopped, and none was started from {id} in its place: {error}", old.id)
     })?;
     let new = text(&made, "id")?;
-    store.undo(&old.id, id, Some(new))?;
+    store.undo(&old.id, new, Some(id))?;
     println!("{} is stopped and keeps its disks. {new} ({name}) goes on from {id}.", old.id);
     report(&store, &old.id, new)?;
     Ok(0)
@@ -166,44 +166,29 @@ fn report(store: &Store, old: &str, new: &str) -> Result<(), Failure> {
 
 pub fn undone(args: &[String]) -> Result<i32, Failure> {
     let asked = asked(args)?;
-    let ([machine], Some(point)) = (asked.words.as_slice(), &asked.after) else {
-        return Err("forklore undone MACHINE --after POINT [--not]".into());
+    let ([machine], Some(new)) = (asked.words.as_slice(), &asked.by) else {
+        return Err("forklore undone MACHINE --by NEW [--not]".into());
     };
     let store = Store::note(Path::new(&asked.store))?;
     let members = store.members()?;
-    let machine = &find(&members, machine)?.id;
+    let (old, new) = (find(&members, machine)?, find(&members, new)?);
     if asked.not {
-        if !store.redo(machine, point)? {
-            return Err(format!("nothing says that {machine} was undone after {point}").into());
+        if !store.redo(&old.id, &new.id)? {
+            return Err(format!("nothing says that {} went on in the place of {}", new.id, old.id).into());
         }
-        println!("What {machine} wrote after {point} is not undone any more.");
+        println!("What {} wrote is not undone any more.", old.id);
         return Ok(0);
     }
-    let from = members.iter().find(|member| member.point.as_ref() == Some(point));
-    let successor = match from {
-        Some(new) => {
-            let of = new.parent.as_deref().ok_or("it is not known yet which machine that point is of")?;
-            if new.missed {
-                return Err(format!(
-                    "a copy between {of} and {} was not seen, so whose point {point} is is not known",
-                    new.id
-                )
-                .into());
-            }
-            if new.id == *machine || !line_of(&members, machine).contains(&of) {
-                return Err(format!("{point} is a point of {of}, which {machine} does not come from").into());
-            }
-            new.id.as_str()
-        }
-        None => {
-            return Err(format!(
-                "no machine started from {point} has reported yet, and only that shows what came after it"
-            )
-            .into());
-        }
-    };
-    store.undo(machine, point, Some(successor))?;
-    println!("What {machine} wrote after {point} is marked as undone. {successor} goes on from there.");
+    // Only a machine that shares the old one's past can have gone on in its place.
+    let of = new.parent.as_deref().filter(|_| !new.missed);
+    if new.id == old.id || !of.is_some_and(|of| line_of(&members, &old.id).contains(&of)) {
+        return Err(format!("{} is not known to come from a point of {}", new.id, old.id).into());
+    }
+    store.undo(&old.id, &new.id, None)?;
+    println!(
+        "{} goes on in the place of {}. What only the old one wrote is marked as undone.",
+        new.id, old.id
+    );
     Ok(0)
 }
 

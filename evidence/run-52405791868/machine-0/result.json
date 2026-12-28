@@ -1,0 +1,10 @@
+{
+  "sender": "fluent-bit",
+  "version": "Fluent Bit v5.2.2",
+  "when": "machine",
+  "source": "file",
+  "copies": 0,
+  "seed": 1132201836,
+  "ok": false,
+  "error": "no registry gave the public image"
+}

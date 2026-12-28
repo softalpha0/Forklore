@@ -47,7 +47,7 @@ forklore page --save FILE          the same as one file, to open anywhere
 forklore rollback MACHINE POINT [--name NAME] [--vx PATH]
                                    stops the machine, starts one from the point in its place, and
                                    marks what was written after the point as undone
-forklore undone MACHINE --after POINT [--not]
+forklore undone OLD --by NEW [--not]
                                    marks a rollback that was made by hand, or takes the mark back
 
 All of these work on the store: --store PATH, /var/lib/forklore/store.db unless given.

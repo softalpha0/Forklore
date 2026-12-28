@@ -80,8 +80,7 @@ impl Collector {
             if !answer.records.is_empty() {
                 crate::kill::at("collector-received");
             }
-            let from =
-                Machine { id: machine.id.clone(), name: machine.name.clone(), point: machine.from.clone() };
+            let from = Machine { id: machine.id.clone(), name: machine.name.clone() };
             let store = Arc::clone(&self.store);
             stored = tokio::task::spawn_blocking(move || {
                 store.lock().unwrap_or_else(PoisonError::into_inner).take(&from, answer)

@@ -12,8 +12,6 @@ message WhoIsRequest { string address = 1; }
 message Placed {
   string id = 1;
   string name = 10;
-  // The point the machine was started from, if it was.
-  optional string from = 14;
 }
 message HostedCallStart {
   string machine = 1;
