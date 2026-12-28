@@ -1,0 +1,47 @@
+// What the collector asks of the agent in a machine, through virtax, by machine id.
+syntax = "proto3";
+package forklore;
+
+service Agent {
+  // Confirms what was stored, and answers with the oldest records that are not confirmed yet.
+  rpc Pull(PullRequest) returns (PullAnswer);
+}
+
+message PullRequest {
+  // The hash of the last record that is safe in the store: it and all before it can go.
+  optional bytes stored = 1;
+}
+
+message PullAnswer {
+  // The machine's generation id while this was answered; none when it cannot be read.
+  optional bytes generation = 1;
+  // Every generation this memory has lived in, oldest first, the current one last.
+  repeated Life lives = 2;
+  // The hash of the last record the agent made or inherited.
+  bytes head = 3;
+  repeated Record records = 4;
+}
+
+message Life {
+  bytes generation = 1;
+  // The machine it was, as init told the agent; none when it was not told in time.
+  optional string machine = 2;
+}
+
+message Record {
+  bytes parent = 1;
+  optional bytes before = 2;
+  optional bytes after = 3;
+  optional bytes origin_generation = 4;
+  bytes source = 5;
+  uint64 epoch = 6;
+  uint64 start = 7;
+  uint64 end = 8;
+  uint32 doubt = 9;
+  bytes nonce = 10;
+  uint64 monotonic = 11;
+  uint64 wall = 12;
+  string stream = 13;
+  bytes body = 14;
+  bool newline = 15;
+}

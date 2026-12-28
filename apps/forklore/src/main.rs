@@ -1,0 +1,62 @@
+//! Forklore: one program for every part.
+//!
+//!   forklore run -- COMMAND        in a machine: runs an app and hands its output to the agent
+//!   forklore agent                 in a machine: the guest service
+//!   forklore collector             on the host: the host service
+//!   forklore logs | tree | check   on the host: read the store
+
+mod agent;
+mod attach;
+mod collector;
+mod queue;
+mod run;
+mod show;
+mod source;
+mod store;
+mod wire;
+
+pub mod proto {
+    #![allow(clippy::all)]
+    pub mod init {
+        tonic::include_proto!("virtax.init");
+    }
+    pub mod cluster {
+        tonic::include_proto!("virtax.cluster");
+    }
+    pub mod forklore {
+        tonic::include_proto!("forklore");
+    }
+}
+
+pub type Failure = Box<dyn std::error::Error + Send + Sync>;
+
+const USAGE: &str = "\
+forklore run [--] COMMAND [ARGS]   run an app and keep every line it prints
+forklore logs MACHINE [--json]     a machine's whole history, from before it was copied too
+forklore logs --all [--json]       every line of every machine, each once
+forklore tree [--json]             which machine was copied from which
+forklore check [--json]            checks every hash and every parent in the store
+
+logs, tree and check read the store: --store PATH, /var/lib/forklore/store.db unless given.
+virtax runs `forklore agent` (guest service) and `forklore collector` (host service).";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let rest = args.get(1..).unwrap_or_default();
+    let done = match args.first().map(String::as_str) {
+        Some("run") => run::run(rest),
+        Some("agent") => agent::serve(rest).map(|()| 0),
+        Some("collector") => collector::serve(rest).map(|()| 0),
+        Some("logs") => show::logs(rest),
+        Some("tree") => show::tree(rest),
+        Some("check") => show::check(rest),
+        _ => Err(USAGE.into()),
+    };
+    match done {
+        Ok(code) => std::process::exit(code),
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+    }
+}

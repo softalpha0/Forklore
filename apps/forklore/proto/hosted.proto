@@ -1,0 +1,29 @@
+// The part of virtax's host service protocol Forklore uses (what a worker answers its host services).
+// Names and field numbers follow virtax's cluster/proto (Apache-2.0).
+syntax = "proto3";
+package virtax.cluster;
+
+service Hosted {
+  rpc WhoIs(WhoIsRequest) returns (Placed);
+  rpc Call(stream HostedCallRequest) returns (stream HostedChunk);
+}
+
+message WhoIsRequest { string address = 1; }
+message Placed {
+  string id = 1;
+  string name = 10;
+  // The point the machine was started from, if it was.
+  optional string from = 14;
+}
+message HostedCallStart {
+  string machine = 1;
+  string service = 2;
+  string method = 3;
+}
+message HostedChunk { bytes bytes = 1; }
+message HostedCallRequest {
+  oneof request {
+    HostedCallStart start = 1;
+    HostedChunk chunk = 2;
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "writer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "The test app: writes numbered lines, and on the side what the right answer is."
+
+[dependencies]
+generation = { path = "../../packages/generation" }
+
+[lints]
+workspace = true

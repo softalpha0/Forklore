@@ -1,0 +1,105 @@
+name: Machines
+
+# Forklore on real virtax machines that are really copied. Every job installs the pinned virtax
+# release on its own fresh runner, and is green only when nothing was lost, nothing was repeated
+# without a mark, the tree is right and `forklore check` finds nothing wrong.
+
+on:
+  push:
+    branches: [main, collector]
+    paths:
+      - .github/workflows/machines.yml
+      - Cargo.lock
+      - apps/**
+      - packages/**
+      - tests/**
+      - gates/scripts/common.py
+      - gates/scripts/setup-virtax.sh
+      - gates/virtax.version
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WORK: /home/runner/virtax
+  OUT: /home/runner/out
+  FORKLORE: /home/runner/built/forklore
+  WRITER: /home/runner/built/writer
+  GATE: /home/runner/built/writer
+  STORE: /var/lib/forklore
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: |
+            target/x86_64-unknown-linux-musl/release/forklore
+            target/x86_64-unknown-linux-musl/release/writer
+
+  copies:
+    needs: build
+    name: ${{ matrix.when }}-${{ matrix.source }}-${{ matrix.copies }}-hooks-${{ matrix.hooks }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { when: unsent, source: pipe, copies: 1, hooks: "off" }
+          - { when: unsent, source: pipe, copies: 5, hooks: "off" }
+          - { when: unsent, source: pipe, copies: 20, hooks: "off" }
+          - { when: unsent, source: file, copies: 5, hooks: "off" }
+          - { when: unread, source: pipe, copies: 5, hooks: "off" }
+          - { when: unread, source: file, copies: 5, hooks: "off" }
+          - { when: busy, source: pipe, copies: 5, hooks: "off" }
+          - { when: busy, source: file, copies: 5, hooks: "off" }
+          - { when: busy, source: pipe, copies: 5, hooks: "on" }
+          - { when: busy, source: file, copies: 5, hooks: "on" }
+          - { when: levels, source: pipe, copies: 3, hooks: "off" }
+    env:
+      WHEN: ${{ matrix.when }}
+      SOURCE: ${{ matrix.source }}
+      COPIES: ${{ matrix.copies }}
+      HOOKS: ${{ matrix.hooks }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+          path: /home/runner/built
+      - run: chmod +x "$FORKLORE" "$WRITER"
+      - name: Service images
+        run: |
+          mkdir -p "$WORK"
+          tests/machines/services.sh "$WORK/services.toml"
+          echo "SERVICES=$WORK/services.toml" >> "$GITHUB_ENV"
+      - name: Install virtax
+        run: gates/scripts/setup-virtax.sh
+      - name: A place for the store
+        run: |
+          for _ in $(seq 60); do id virtax-forklore-collector && break; sleep 1; done
+          sudo install -d -m 750 -o virtax-forklore-collector -g virtax-forklore-collector "$STORE"
+      - name: Copy machines and compare
+        run: python3 -B tests/machines/copies.py
+      - name: Logs
+        if: always()
+        run: |
+          mkdir -p "$OUT/setup"
+          cp -r "$WORK/logs" "$OUT/setup" || true
+          sudo journalctl -u virtax-worker --no-pager -o short-iso-precise | tail -5000 | gzip > "$OUT/setup/worker.log.gz" || true
+          sudo find /var/lib/virtax -name log -path '*forklore*' -exec tail -n 100 {} + | tee "$OUT/setup/collector.log" || true
+          sudo cp "$STORE/store.db" "$OUT/" && sudo chmod a+r "$OUT/store.db" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.when }}-${{ matrix.source }}-${{ matrix.copies }}-hooks-${{ matrix.hooks }}
+          path: /home/runner/out
