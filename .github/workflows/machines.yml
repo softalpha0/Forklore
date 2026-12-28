@@ -60,6 +60,7 @@ jobs:
           - { when: unsent, source: file, copies: 5, hooks: "off" }
           - { when: unread, source: pipe, copies: 5, hooks: "off" }
           - { when: unread, source: file, copies: 5, hooks: "off" }
+          - { when: backlog, source: file, copies: 3, hooks: "off" }
           - { when: busy, source: pipe, copies: 5, hooks: "off" }
           - { when: busy, source: file, copies: 5, hooks: "off" }
           - { when: busy, source: pipe, copies: 5, hooks: "on" }

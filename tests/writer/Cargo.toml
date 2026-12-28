@@ -7,6 +7,7 @@ description = "The test app: writes numbered lines, and on the side what the rig
 
 [dependencies]
 generation = { path = "../../packages/generation" }
+libc = "0.2"
 
 [lints]
 workspace = true

@@ -2,6 +2,7 @@
 
   WHEN    unsent  the lines are in the agent's queue, and the collector is held still
           unread  the lines are in the pipe or the file, and the agent is held still
+          backlog the agent has seen a long file whole, but has not taken all its lines yet
           busy    the app writes on while it is copied
           levels  a copy of a copy of a copy, and the original is removed before it sent anything
   SOURCE  pipe (forklore run) or file (a followed log file)
@@ -30,7 +31,9 @@ COPIES = int(os.environ["COPIES"])
 HOST, FILE = "10.64.255.250", "/var/log/app.log"
 INSIDE = "/virtax/services/forklore/bin/forklore"
 BUSY = WHEN == "busy"
-FIRST, LINES, PAUSE = (4000, 20000, 200) if BUSY else (50, 100, 0)
+FIRST, LINES, PAUSE = {"busy": (4000, 20000, 200), "backlog": (40000, 40100, 0)}.get(WHEN, (50, 100, 0))
+#: Where the app writes until its file is put in place whole.
+STAGED = "/var/log/staged.log"
 
 
 def forklore(*words, good=(0,)):
@@ -41,7 +44,11 @@ def forklore(*words, good=(0,)):
 
 
 def lines(*words):
-    return [json.loads(line) for line in forklore("logs", *words, "--json").splitlines()]
+    found = [json.loads(line) for line in forklore("logs", *words, "--json").splitlines()]
+    for one in found:
+        # The backlog's lines are padded: the first two words say which line it is.
+        one["body"] = " ".join(one["body"].split(" ")[:2])
+    return found
 
 
 def collector(signal):
@@ -49,7 +56,8 @@ def collector(signal):
 
 
 def agent(machine, signal):
-    inside(machine, f"kill -{signal} $(pgrep -f '[f]orklore agent')")
+    inside(machine, f"echo {signal} > /run/hold")
+    until(f"the agent to {signal}", lambda: inside(machine, "cat /run/held 2>/dev/null; true").split() == [signal.encode()])
 
 
 def truth(machine):
@@ -63,10 +71,12 @@ def written(machine):
 def app(cluster):
     """The original: the app starts once the agent runs, and stops after FIRST lines unless it is busy."""
     what = f"{INSIDE} run -- /writer {LINES} {PAUSE} /truth" if SOURCE == "pipe" else f"/writer {LINES} {PAUSE} /truth {FILE}"
+    if WHEN == "backlog":
+        what = f"/writer {LINES} {PAUSE} /truth {STAGED} 100"
     config = json.dumps({"collector": HOST, "files": [FILE] if SOURCE == "file" else []})
     made = ask(
         "machine", "create", cluster.disk(cluster.image), "--name", "original", "--memory", "256M",
-        "--net", f"eth0={cluster.network}", "--service", "forklore", "--config", f"forklore={config}",
+        "--net", f"eth0={cluster.network}", "--service", "forklore", "--service", "hold", "--config", f"forklore={config}",
         "--command", "/bin/sh", "--command", "-c", "--command",
         f"while [ ! -e /start ]; do sleep 0.05; done; {what}; echo $? > /ended; exec sleep 1000000", "--wait",
     )["id"]
@@ -98,6 +108,11 @@ try:
     until("the first lines", lambda: written(original) >= FIRST, 120)
     log("the original wrote", written(original), "lines")
 
+    if WHEN == "backlog":
+        # Seen whole at the first look, and taken piece by piece: held still in the middle of it.
+        inside(original, f"mv {STAGED} {FILE}; sleep 0.1; echo STOP > /run/hold")
+        agent(original, "STOP")
+
     if WHEN == "levels":
         above = "original"
         for level in range(1, COPIES + 1):
@@ -116,7 +131,7 @@ try:
             name = f"copy-{number + 1}"
             machines[name] = cluster.copy(point, boot, name)
             parents[machines[name]] = original
-    if WHEN == "unread":
+    if WHEN in ("unread", "backlog"):
         for machine in machines.values():
             agent(machine, "CONT")
     if WHEN in ("unsent", "levels"):
@@ -166,6 +181,11 @@ try:
     rescued = sum(one["rescued"] for one in tree["machines"])
     if WHEN == "levels" and rescued < FIRST:
         wrong.append(f"only {rescued} of the original's {FIRST} lines were delivered by a copy")
+    # A case that did not come about proves nothing.
+    if WHEN == "backlog" and not checked["repeats"]:
+        wrong.append("no line was left to be proved the same: the agent was not held in the middle")
+    if WHEN == "unread" and sum(doubtful.values()) < FIRST * COPIES:
+        wrong.append(f"only {sum(doubtful.values())} lines were in doubt: the agent was not held in time")
     result |= {
         "machines": len(machines),
         "lines_written": len(events) + len(straddling),
@@ -188,7 +208,7 @@ try:
     ):
         (OUT / name).write_text(text)
         show(OUT / name)
-    if not BUSY:
+    if LINES <= 100:
         (OUT / "all-lines.jsonl").write_text(forklore("logs", "--all", "--json"))
         show(OUT / "all-lines.jsonl")
 except (Failed, subprocess.SubprocessError) as error:

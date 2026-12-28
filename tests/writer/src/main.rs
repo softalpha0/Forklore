@@ -1,11 +1,14 @@
 //! The test app. Writes `line 1`, `line 2`, ... to its output or to a file, unchanged by copies: a
 //! copy goes on counting, and writes the same texts as the original and the other copies.
 //!
-//!   writer LINES PAUSE_US TRUTH [FILE]
+//!   writer LINES PAUSE_US TRUTH [FILE [PADDING]]
+//!   writer hold                                   see hold.rs
 //!
 //! For each line it also puts the generation it wrote it in, and the line's number, in TRUTH. The
 //! real events are the distinct pairs over all machines. It waits while the file TRUTH.wait is there,
 //! and before going past the line that TRUTH.until names.
+
+mod hold;
 
 use std::fs::File;
 use std::io::Write;
@@ -16,8 +19,15 @@ use generation::{Generation, Virtax};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|first| first == "hold") {
+        return hold::hold();
+    }
     let [lines, pause, truth, file @ ..] = args.as_slice() else {
-        return Err("writer LINES PAUSE_US TRUTH [FILE]".into());
+        return Err("writer LINES PAUSE_US TRUTH [FILE [PADDING]]".into());
+    };
+    let padding = match file.get(1) {
+        Some(length) => format!(" {}", "x".repeat(length.parse()?)),
+        None => String::new(),
     };
     let pause = Duration::from_micros(pause.parse()?);
     let (id, readable) = Virtax::open();
@@ -41,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         // A copy between the two readings leaves open which side the line was written on.
         let before = id();
-        out.write_all(format!("line {n}\n").as_bytes())?;
+        out.write_all(format!("line {n}{padding}\n").as_bytes())?;
         let after = id();
         writeln!(truth, "{n} {before} {after}")?;
         if !pause.is_zero() {
