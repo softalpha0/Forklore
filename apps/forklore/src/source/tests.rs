@@ -148,6 +148,69 @@ fn lines_no_look_saw_before_the_copy_are_kept_in_doubt() {
     assert_eq!(doubts(&mut agent), expected.map(|(body, doubt)| (body.to_owned(), doubt)));
 }
 
+/// Until the lines are there, or for long enough for an old file to be let go.
+fn wait_for(agent: &mut Taker, lines: usize) -> Vec<(String, u8)> {
+    let until = Instant::now() + REPLACED * 3;
+    while doubts(agent).len() < lines && Instant::now() < until {
+        std::thread::sleep(IDLE);
+    }
+    doubts(agent)
+}
+
+/// The log is renamed and the app writes to a new one, which no look finds before the copy.
+fn rotated(machine: &Machine, log: &Path) {
+    write(log, "old\n");
+    std::fs::rename(log, machine.path("app.log.1")).unwrap();
+    write(log, "new\n");
+}
+
+#[test]
+fn a_new_file_written_before_the_copy_is_in_doubt_when_the_copy_lets_the_old_one_go() {
+    let machine = machine();
+    let mut agent = machine.agent();
+    let log = machine.follow(&mut agent);
+    File::create(&log).unwrap();
+    agent.pass();
+    write(&log, "first\n");
+    agent.pass();
+    rotated(&machine, &log);
+    agent.pass();
+    machine.copied();
+    let lines = wait_for(&mut agent, 3);
+    assert_eq!(lines, [("first".into(), 0), ("old".into(), 0), ("new".into(), doubt::MAYBE_OLD)]);
+    // What the copy writes to it from now on is its own.
+    write(&log, "after\n");
+    assert_eq!(wait_for(&mut agent, 4)[3], ("after".into(), 0));
+}
+
+#[test]
+fn a_new_file_written_before_the_copy_is_in_doubt_after_a_restart_of_the_copys_agent() {
+    let machine = machine();
+    let mut agent = machine.agent();
+    let log = machine.follow(&mut agent);
+    File::create(&log).unwrap();
+    agent.pass();
+    rotated(&machine, &log);
+    machine.copied();
+    // The copy's agent looks at the old file, and is killed before it lets it go.
+    agent.pass();
+    drop(agent);
+    let mut agent = machine.agent();
+    machine.follow(&mut agent);
+    assert_eq!(wait_for(&mut agent, 2).last(), Some(&("new".into(), doubt::MAYBE_OLD)));
+}
+
+#[test]
+fn a_file_replaced_without_a_copy_is_in_no_doubt() {
+    let machine = machine();
+    let mut agent = machine.agent();
+    let log = machine.follow(&mut agent);
+    File::create(&log).unwrap();
+    agent.pass();
+    rotated(&machine, &log);
+    assert_eq!(wait_for(&mut agent, 2), [("old".into(), 0), ("new".into(), 0)]);
+}
+
 #[test]
 fn an_agent_killed_before_a_copy_does_not_vouch_for_what_it_finds() {
     let machine = machine();
