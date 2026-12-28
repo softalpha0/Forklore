@@ -1,0 +1,10 @@
+{
+  "sender": "fluent-bit",
+  "version": "Fluent Bit v5.2.2",
+  "when": "machine",
+  "source": "file",
+  "copies": 0,
+  "seed": 275526578,
+  "ok": false,
+  "error": "vx registry-credential create 10.0.132.227:5000 --username none --password none: exit 2: error: invalid value 'none' for '--password <PASSWORD>': 'none' is not a secret, written STORE/NAME "
+}
