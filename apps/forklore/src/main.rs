@@ -4,11 +4,13 @@
 //!   forklore agent                 in a machine: the guest service
 //!   forklore collector             on the host: the host service
 //!   forklore logs | tree | check   on the host: read the store
+//!   forklore rollback | undone     on the host: go back to a point, and say what is undone
 
 mod agent;
 mod attach;
 mod collector;
 mod queue;
+mod rollback;
 mod run;
 mod show;
 mod source;
@@ -36,8 +38,13 @@ forklore logs MACHINE [--json]     a machine's whole history, from before it was
 forklore logs --all [--json]       every line of every machine, each once
 forklore tree [--json]             which machine was copied from which
 forklore check [--json]            checks every hash and every parent in the store
+forklore rollback MACHINE POINT [--name NAME] [--vx PATH]
+                                   stops the machine, starts one from the point in its place, and
+                                   marks what was written after the point as undone
+forklore undone MACHINE --after POINT [--not]
+                                   marks a rollback that was made by hand, or takes the mark back
 
-logs, tree and check read the store: --store PATH, /var/lib/forklore/store.db unless given.
+All of these work on the store: --store PATH, /var/lib/forklore/store.db unless given.
 virtax runs `forklore agent` (guest service) and `forklore collector` (host service).";
 
 fn main() {
@@ -50,6 +57,8 @@ fn main() {
         Some("logs") => show::logs(rest),
         Some("tree") => show::tree(rest),
         Some("check") => show::check(rest),
+        Some("rollback") => rollback::rollback(rest),
+        Some("undone") => rollback::undone(rest),
         _ => Err(USAGE.into()),
     };
     match done {

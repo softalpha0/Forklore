@@ -39,6 +39,42 @@ pub struct Stored {
     pub repeat_of: Option<Hash>,
 }
 
+impl Stored {
+    /// The hash of the record that stands for its line.
+    pub fn line(&self) -> Hash {
+        self.repeat_of.unwrap_or(self.hash)
+    }
+}
+
+/// What a machine wrote after a point was undone, and another went on from there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rollback {
+    pub machine: String,
+    pub point: String,
+    pub successor: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Undone {
+    pub rollbacks: Vec<Rollback>,
+    /// The records that stand for undone lines.
+    pub lines: HashSet<Hash>,
+}
+
+/// The machine, and those it comes from, nearest first.
+pub fn line_of<'a>(members: &'a [Member], id: &'a str) -> Vec<&'a str> {
+    let mut line = vec![id];
+    while let Some(parent) = members
+        .iter()
+        .find(|member| Some(member.id.as_str()) == line.last().copied())
+        .and_then(|member| member.parent.as_deref())
+        && !line.contains(&parent)
+    {
+        line.push(parent);
+    }
+    line
+}
+
 /// A machine and the one it was copied from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
@@ -97,7 +133,12 @@ impl Store {
              CREATE TABLE IF NOT EXISTS lives (
                  machine TEXT NOT NULL, n INTEGER NOT NULL, generation BLOB NOT NULL, named TEXT,
                  number INTEGER NOT NULL,
-                 PRIMARY KEY (machine, n));",
+                 PRIMARY KEY (machine, n));
+             -- What people said was undone: what the machine wrote after the point. The successor is
+             -- the machine that went on from there; none when it is not known yet.
+             CREATE TABLE IF NOT EXISTS undone (
+                 machine TEXT NOT NULL, point TEXT NOT NULL, successor TEXT, at INTEGER NOT NULL,
+                 PRIMARY KEY (machine, point));",
         )?;
         Ok(Self { db })
     }
@@ -109,6 +150,32 @@ impl Store {
         db.pragma_update(None, "query_only", true)?;
         db.busy_timeout(Duration::from_secs(5))?;
         Ok(Self { db })
+    }
+
+    /// Opens a store that is there already, to note something in it beside the collector.
+    pub fn note(path: &Path) -> Result<Self, Failure> {
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        db.pragma_update(None, "synchronous", "FULL")?;
+        db.busy_timeout(Duration::from_secs(5))?;
+        Ok(Self { db })
+    }
+
+    /// Notes that what `machine` wrote after `point` is undone.
+    pub fn undo(&self, machine: &str, point: &str, successor: Option<&str>) -> Result<(), Failure> {
+        self.db.execute(
+            "INSERT INTO undone (machine, point, successor, at) VALUES (?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET successor = coalesce(excluded.successor, successor)",
+            params![machine, point, successor, now()],
+        )?;
+        Ok(())
+    }
+
+    /// Takes such a note back. False when there was none.
+    pub fn redo(&self, machine: &str, point: &str) -> Result<bool, Failure> {
+        let gone =
+            self.db.execute("DELETE FROM undone WHERE machine = ? AND point = ?", params![machine, point])?;
+        Ok(gone > 0)
     }
 
     /// Stores what a machine answered. It is synced to disk once this returns, with the hash of the
@@ -270,6 +337,53 @@ impl Store {
             }
         }
         Ok(members.into_values().collect())
+    }
+
+    /// Which lines are undone. A machine that went on from the point has all that was recorded before
+    /// it, so what the undone machine wrote and that one does not have came after the point.
+    pub fn undone(&self, whose: &HashMap<Id, String>, members: &[Member]) -> Result<Undone, Failure> {
+        let mut asked = self.db.prepare("SELECT machine, point, successor FROM undone ORDER BY at")?;
+        let rows = asked.query_map([], |row| {
+            Ok(Rollback { machine: row.get(0)?, point: row.get(1)?, successor: row.get(2)? })
+        })?;
+        let mut undone = Undone::default();
+        for row in rows {
+            let mut one = row?;
+            if one.successor.is_none() {
+                let from = |member: &&Member| member.point.as_ref() == Some(&one.point);
+                one.successor = members.iter().find(from).map(|member| member.id.clone());
+            }
+            undone.rollbacks.push(one);
+        }
+        let mut authors: HashMap<&str, Vec<Hash>> = HashMap::new();
+        let all = if undone.rollbacks.is_empty() { Vec::new() } else { self.all()? };
+        for one in &all {
+            if let Some(author) = one.record.written_in().and_then(|generation| whose.get(&generation)) {
+                authors.entry(author).or_default().push(one.hash);
+            }
+        }
+        for one in &undone.rollbacks {
+            let heard = |id: &String| members.iter().any(|member| member.id == *id && member.heard.is_some());
+            let Some(successor) = one.successor.as_ref().filter(|id| heard(id)) else { continue };
+            let (history, true) = self.history(successor)? else { continue };
+            let went_on: HashSet<Hash> = history.iter().map(Stored::line).collect();
+            // A machine that was itself a rollback's successor takes back what the one before it wrote.
+            let mut line = vec![one.machine.as_str()];
+            let mut at = 0;
+            while at < line.len() {
+                let before =
+                    undone.rollbacks.iter().filter(|other| other.successor.as_deref() == Some(line[at]));
+                let before: Vec<_> = before.map(|other| other.machine.as_str()).collect();
+                line.extend(before.into_iter().filter(|id| !line.contains(id)).collect::<Vec<_>>());
+                at += 1;
+            }
+            for hash in line.iter().filter_map(|id| authors.get(id)).flatten() {
+                if !went_on.contains(hash) {
+                    undone.lines.insert(*hash);
+                }
+            }
+        }
+        Ok(undone)
     }
 
     /// Checks the store against itself: every hash is made anew, and every parent looked up.

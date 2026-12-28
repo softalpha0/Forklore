@@ -6,7 +6,7 @@ use std::io::{BufWriter, Write};
 use serde_json::json;
 
 use crate::Failure;
-use crate::store::{Member, Store, Stored};
+use crate::store::{Member, Rollback, Store, Stored};
 
 pub const STORE: &str = "/var/lib/forklore/store.db";
 
@@ -33,7 +33,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
 }
 
 /// A machine by its id, or by its name when only one has it.
-fn find<'a>(members: &'a [Member], word: &str) -> Result<&'a Member, Failure> {
+pub fn find<'a>(members: &'a [Member], word: &str) -> Result<&'a Member, Failure> {
     let named: Vec<_> = members.iter().filter(|member| member.id == word || member.name == word).collect();
     match named.as_slice() {
         [one] if one.heard.is_some() => Ok(one),
@@ -94,8 +94,11 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
         }
         _ => return Err("forklore logs MACHINE, or forklore logs --all".into()),
     };
+    let undone = asked.store.undone(&whose, &members)?.lines;
     let mut out = BufWriter::new(std::io::stdout().lock());
-    for Stored { hash, record, delivered_by, repeat_of } in &history {
+    for one in &history {
+        let Stored { hash, record, delivered_by, repeat_of } = one;
+        let undone = undone.contains(&one.line());
         let author = record.written_in().and_then(|generation| whose.get(&generation)).map(String::as_str);
         let doubt = record::doubt::words(record.doubt);
         // Sent by another machine than the one that wrote it: that one had not sent it before.
@@ -109,6 +112,7 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
                 "body": String::from_utf8_lossy(&record.body),
                 "newline": record.newline,
                 "uncertain": doubt,
+                "undone": undone,
                 "hash": record::hex(hash),
                 "repeat_of": repeat_of.map(|hash| record::hex(&hash)),
                 "written_in": record.written_in().map(|id| record::hex(&id)),
@@ -127,6 +131,9 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
             notes.push(format!("uncertain: {}", doubt.join(", ")));
         } else if machine.is_some() && author != machine {
             notes.push("inherited".to_owned());
+        }
+        if undone {
+            notes.push("undone".to_owned());
         }
         if rescued {
             notes.push(format!("delivered by {}", plain(names.get(delivered_by.as_str()).unwrap_or(&"?"))));
@@ -148,12 +155,14 @@ struct Count {
     lines: u64,
     uncertain: u64,
     rescued: u64,
+    undone: u64,
 }
 
 pub fn tree(args: &[String]) -> Result<i32, Failure> {
     let asked = asked(args)?;
     let whose = asked.store.whose()?;
     let members = asked.store.members()?;
+    let undone = asked.store.undone(&whose, &members)?;
     let mut counts: HashMap<&str, Count> = HashMap::new();
     let mut unknown = 0;
     for line in asked.store.all()? {
@@ -166,6 +175,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         count.lines += 1;
         count.uncertain += u64::from(line.record.doubt != 0);
         count.rescued += u64::from(*author != line.delivered_by);
+        count.undone += u64::from(undone.lines.contains(&line.hash));
     }
     let count = |member: &Member| counts.get(member.id.as_str()).copied().unwrap_or_default();
     if asked.json {
@@ -177,10 +187,16 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
                     "id": member.id, "name": member.name, "from_point": member.point,
                     "parent": member.parent, "missed_between": member.missed, "heard": member.heard.map(time),
                     "lines": count.lines, "uncertain": count.uncertain, "rescued": count.rescued,
+                    "undone": count.undone,
                 })
             })
             .collect();
-        println!("{}", json!({ "machines": machines, "lines_of_unknown_machines": unknown }));
+        let one = |one: &Rollback| json!({ "machine": one.machine, "point": one.point, "went_on_as": one.successor });
+        let rollbacks: Vec<_> = undone.rollbacks.iter().map(one).collect();
+        println!(
+            "{}",
+            json!({ "machines": machines, "rollbacks": rollbacks, "lines_of_unknown_machines": unknown })
+        );
         return Ok(0);
     }
     let mut children: BTreeMap<Option<&str>, Vec<&Member>> = BTreeMap::new();
@@ -188,7 +204,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         children.entry(member.parent.as_deref()).or_default().push(member);
     }
     let label = |member: &Member| {
-        let Count { lines, uncertain, rescued } = count(member);
+        let Count { lines, uncertain, rescued, undone: taken_back } = count(member);
         let mut label = member.id.clone();
         if !member.name.is_empty() {
             label += &format!("  {}", member.name);
@@ -202,6 +218,16 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         }
         if member.missed {
             label += "  (a copy in between was not seen)";
+        }
+        if taken_back > 0 {
+            label += &format!(", {taken_back} undone");
+        }
+        for one in undone.rollbacks.iter().filter(|one| one.machine == member.id) {
+            label += &format!("  (rolled back to {}", one.point);
+            label += &match &one.successor {
+                Some(successor) => format!(", goes on as {successor})"),
+                None => ": no machine from it has reported yet)".to_owned(),
+            };
         }
         if member.heard.is_none() {
             label += "  (never heard from itself)";

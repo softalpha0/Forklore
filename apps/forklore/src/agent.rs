@@ -25,6 +25,8 @@ use crate::source::{Order, Taker, locked};
 const QUEUE: &str = "/var/lib/forklore-agent/queue.db";
 const BEFORE_CAPTURE: i32 = 0;
 const AGAIN: Duration = Duration::from_secs(1);
+/// init kills a guest service 5 s after it asked it to end.
+const LAST: Duration = Duration::from_secs(2);
 
 struct Shared {
     queue: Arc<Mutex<Queue>>,
@@ -119,6 +121,20 @@ async fn hello(collector: &str) -> std::io::Result<()> {
     if answer.contains(" 200 ") { Ok(()) } else { Err(std::io::Error::other(answer)) }
 }
 
+/// The machine is being stopped, and the app has ended: takes what is left, and gives the collector a
+/// moment to fetch it. What it does not fetch stays on the machine's disk.
+async fn hand_over(shared: &Shared) {
+    let (done, wait) = channel();
+    if shared.orders.send(Order::Pass(done)).is_ok() {
+        let _ = tokio::task::spawn_blocking(move || wait.recv_timeout(LAST)).await;
+    }
+    let until = tokio::time::Instant::now() + LAST;
+    shared.news.notify_one();
+    while !locked(&shared.queue).is_empty().unwrap_or(true) && tokio::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 async fn call(shared: Arc<Shared>) {
     let mut said = String::new();
     loop {
@@ -203,11 +219,17 @@ pub async fn serve(args: &[String]) -> Result<(), Failure> {
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket)?;
     println!("listening on {socket}");
+    let ending = Arc::clone(&shared);
+    let mut asked = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let service = Service(shared);
     tonic::transport::Server::builder()
         .add_service(GuestServer::new(service.clone()))
         .add_service(AgentServer::new(service))
-        .serve_with_incoming(UnixListenerStream::new(listener))
+        .serve_with_incoming_shutdown(UnixListenerStream::new(listener), async move {
+            asked.recv().await;
+            hand_over(&ending).await;
+            std::process::exit(0);
+        })
         .await?;
     Ok(())
 }
