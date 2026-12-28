@@ -5,7 +5,9 @@ service:
   log_level: info
   storage.path: /var/lib/fluent-bit/storage
   storage.sync: full
-  storage.checksum: on
+  # Left at its default. With `on`, a part that was open when Fluent Bit was killed has a wrong
+  # checksum, and is thrown away at the next start.
+  storage.checksum: off
   storage.backlog.mem_limit: 50M
   # The default waits up to 2000 s between two tries, longer than a test runs.
   scheduler.base: 1

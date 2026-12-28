@@ -4,7 +4,7 @@ service:
   log_level: info
   storage.path: /data/storage
   storage.sync: full
-  storage.checksum: on
+  storage.checksum: off
   scheduler.base: 1
   scheduler.cap: 5
 

@@ -217,14 +217,18 @@ def kills(cluster, central, since):
             run("machine", "stop", machine, "--force", "--wait")
             run("machine", "start", machine, "--wait")
         if WHEN == "machine":
-            # The app does not start again. What it had written to the disk should arrive.
+            # The app does not start again. What is in the log on the disk should arrive.
             until("the machine", lambda: inside(machine, "echo yes"))
             text = inside(machine, f"cat {FILE} 2>/dev/null; true").decode(errors="replace")
             events = {(line, ()) for line in text.split("\n")[:-1]}
         else:
             until("the end of the app", lambda: truth(machine)[-1] == ["done"], 60)
             events = events_of({"": machine})
-        one = {"round": number, "kill": round(moment, 3)} | count(events, settled(central, since, [machine])[0])
+        got, _ = settled(central, since, [machine])
+        if WHEN == "machine":
+            # A line can have left the machine before the log itself was on the disk. The app wrote it.
+            events |= {(line, ()) for line in got}
+        one = {"round": number, "kill": round(moment, 3)} | count(events, got)
         rounds.append(one)
         log(one)
         cluster.remove(machine)
