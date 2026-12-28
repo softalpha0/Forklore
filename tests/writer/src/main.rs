@@ -6,8 +6,8 @@
 //!
 //! For each line it also puts the generation it wrote it in, and the line's number, in TRUTH. The
 //! real events are the distinct pairs over all machines. It waits while the file TRUTH.wait is there,
-//! and before going past the line that TRUTH.until names. When FILE is moved away it makes a new one,
-//! as an app does whose log is rotated.
+//! and before going past the line that TRUTH.until names. When FILE was renamed to FILE.1 it makes
+//! a new one, as an app does whose log is rotated.
 
 mod hold;
 
@@ -54,6 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let before = id();
         if let Some(path) = file.first()
             && !Path::new(path).exists()
+            && Path::new(&format!("{path}.1")).exists()
         {
             out = Box::new(append(path)?);
         }

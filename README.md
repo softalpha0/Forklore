@@ -6,7 +6,7 @@
 
 **Status:** the agent, the collector, the store and the `logs`, `tree` and `check` commands work on real copied machines. Rollbacks, kill tests, the comparison with Fluent Bit and the web page are not done yet.
 
-[The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Results](#results) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
+[The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Results](#results) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
 ## The problem
 
@@ -115,36 +115,51 @@ Runs: [1](https://github.com/softalpha0/Forklore/actions/runs/52386553354), [2](
 
 To total the saved runs: `python3 -B gates/scripts/report.py 52387936600 52389076267 52390550674 52391649736`
 
+## Run it on your own server
+
+**Use a spare server. virtax has no uninstall command**, and installing it adds a kernel module, services and network settings to the server.
+
+1. Install virtax: [virtax on one server](https://docs.virtax.dev/setup/install/one-server). We tested **virtax 0.1.25** on x86-64, and no other version.
+2. Build Forklore, one static program:
+
+   ```bash
+   sudo apt-get install musl-tools && rustup target add x86_64-unknown-linux-musl
+   ```
+
+   ```bash
+   cargo build --release --locked --target x86_64-unknown-linux-musl
+   ```
+
+3. Put it in an image at `/bin/forklore` and push that to a registry the server reaches. [`tests/machines/services.sh`](tests/machines/services.sh) does this for the tests.
+4. Add Forklore to `cluster.toml`:
+
+   ```toml
+   [[cluster.host_services]]
+   name = "forklore-collector"
+   at = "10.64.255.250"
+   image = "REGISTRY/forklore:TAG"
+   command = ["/bin/forklore", "collector"]
+
+   [[cluster.guest_services]]
+   name = "forklore"
+   image = "REGISTRY/forklore:TAG"
+   command = ["/bin/forklore", "agent"]
+   hooks = ["before-capture", "after-start-from-point", "after-wake"]
+   ```
+
+5. Apply it:
+
+   ```bash
+   virtax-install up cluster.toml
+   ```
+
+6. Give the store a place outside the service's own directory, which virtax replaces:
+
+   ```bash
+   sudo install -d -m 750 -o virtax-forklore-collector -g virtax-forklore-collector /var/lib/forklore
+   ```
+
 ## Use it
-
-It needs a virtax cluster and one static program:
-
-```bash
-sudo apt-get install musl-tools && rustup target add x86_64-unknown-linux-musl
-cargo build --release --locked --target x86_64-unknown-linux-musl
-```
-
-Put `forklore` in an image at `/bin/forklore`, push it to a registry the hosts reach, and add this to the cluster file. [`tests/machines/services.sh`](tests/machines/services.sh) does exactly that for the tests.
-
-```toml
-[[cluster.host_services]]
-name = "forklore-collector"
-at = "10.64.255.250"
-image = "REGISTRY/forklore:TAG"
-command = ["/bin/forklore", "collector"]
-
-[[cluster.guest_services]]
-name = "forklore"
-image = "REGISTRY/forklore:TAG"
-command = ["/bin/forklore", "agent"]
-hooks = ["before-capture", "after-start-from-point", "after-wake"]
-```
-
-Give the store a place on the host, outside the service's own directory, which virtax replaces:
-
-```bash
-sudo install -d -m 750 -o virtax-forklore-collector -g virtax-forklore-collector /var/lib/forklore
-```
 
 Create machines with `--service forklore --config 'forklore={"collector": "10.64.255.250", "files": ["/var/log/app.log"]}'`. An app that logs to its output is started with `/virtax/services/forklore/bin/forklore run -- COMMAND`.
 
@@ -168,9 +183,13 @@ The case from the feasibility checks where two copies wrote records with the sam
 - The proof relies on log files that only grow, or are emptied or replaced whole. A file rewritten in place is not supported.
 - If a file is emptied and grows past its old size between two looks (10 ms), or is replaced while no agent runs, lines can be missed.
 - What is still in the app's own buffer is not covered. Neither are lines that no surviving machine holds.
+- A log file that was written elsewhere and then moved into place after a copy is taken as new. If it was written before the copy, each copy keeps its lines without a mark.
 - A line longer than 16 KiB is kept in pieces.
-- Whoever is root in a machine can write what they like into that machine's log.
-- One server is tested. More are not.
+- **A full disk.** Lines wait on the machine's disk until the collector has them. The agent stops taking lines while less than 64 MiB of the disk is free (a tenth of it, on a disk under 640 MiB). Nothing is dropped: lines wait in the log file, or in the pipe. A pipe holds about 64 KiB, so an app that logs through one then waits too, until there is room.
+- The collector reads at most 4 MiB of one answer. An agent sends about 1 MiB at a time. A larger answer is refused whole, and nothing of it is stored.
+- Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
+- We tested on one server only. Moving a running machine between servers is not tested.
+- If the server itself restarts suddenly, lines not yet saved to disk are lost.
 
 ## Layout
 
