@@ -1,0 +1,20 @@
+{
+  "when": "missed",
+  "source": "pipe",
+  "copies": 3,
+  "hooks": "off",
+  "ok": true,
+  "machines": 4,
+  "lines_written": 250,
+  "lines_stored": 250,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 0,
+  "proven_repeats_shown_once": 0,
+  "delivered_by_a_copy": 0,
+  "records": 250,
+  "copies_under_the_nearest_known_one": 2,
+  "reasons": {},
+  "wrong": []
+}

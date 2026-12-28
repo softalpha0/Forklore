@@ -70,26 +70,40 @@ flowchart LR
 
 ## Results
 
-virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. All 12 cases are from [one run](https://github.com/softalpha0/Forklore/actions/runs/52397368169), saved in [`evidence/run-52397368169/`](evidence/run-52397368169/).
+virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. All 15 cases are from [one run](https://github.com/softalpha0/Forklore/actions/runs/52404555663), saved in [`evidence/run-52404555663/`](evidence/run-52404555663/).
 
-| Case | Copies | Hooks | Lines written | Lost | Repeated without a mark | Uncertain |
-|---|---|---|---|---|---|---|
-| Unsent lines, pipe | 1 | off | 150 | 0 | 0 | 0 |
-| Unsent lines, pipe | 5 | off | 350 | 0 | 0 | 0 |
-| Unsent lines, pipe | 20 | off | 1,100 | 0 | 0 | 0 |
-| Unsent lines, file | 5 | off | 350 | 0 | 0 | 0 |
-| Unread, not seen by the agent, pipe | 5 | off | 350 | 0 | 0 | 250 |
-| Unread, not seen by the agent, file | 5 | off | 350 | 0 | 0 | 250 |
-| Unread, but seen by the agent, file | 3 | off | 40,400 | 0 | 0 | 100 |
-| App writes on during the copy, pipe | 5 | off | 99,230 | 0 | 0 | 196 |
-| App writes on during the copy, file | 5 | off | 97,895 | 0 | 0 | 369 |
-| App writes on during the copy, pipe | 5 | on | 98,200 | 0 | 0 | 157 |
-| App writes on during the copy, file | 5 | on | 92,395 | 0 | 0 | 250 |
-| Copy of a copy of a copy, original removed | 3 | off | 200 | 0 | 0 | 0 |
+| Case | Copies | Hooks | Lines written | Lines stored | Lost | Repeated without a mark | Uncertain |
+|---|---|---|---|---|---|---|---|
+| Unsent lines, pipe | 1 | off | 150 | 150 | 0 | 0 | 0 |
+| Unsent lines, pipe | 5 | off | 350 | 350 | 0 | 0 | 0 |
+| Unsent lines, pipe | 20 | off | 1,100 | 1,100 | 0 | 0 | 0 |
+| Unsent lines, file | 5 | off | 350 | 350 | 0 | 0 | 0 |
+| Unread, not seen by the agent, pipe | 5 | off | 350 | 600 | 0 | 0 | 250 |
+| Unread, not seen by the agent, file | 5 | off | 350 | 600 | 0 | 0 | 250 |
+| Unread, but seen by the agent, file | 3 | off | 40,400 | 40,400 | 0 | 0 | 0 |
+| Log rotated just before the copy, file | 5 | off | 300 | 350 | 0 | 0 | 250 |
+| App writes on during the copy, pipe | 5 | off | 98,510 | 98,650 | 0 | 0 | 362 |
+| App writes on during the copy, pipe | 5 | on | 98,690 | 98,715 | 0 | 0 | 247 |
+| App writes on during the copy, file | 5 | off | 96,640 | 96,645 | 0 | 0 | 602 |
+| App writes on during the copy, file | 5 | on | 95,525 | 95,535 | 0 | 0 | 201 |
+| Copy of a copy of a copy, original removed | 3 | off | 200 | 200 | 0 | 0 | 0 |
+| Copy of a copy of a copy, before any agent ran | 3 | off | 250 | 250 | 0 | 0 | 0 |
+| Disk nearly full, then room again, pipe | 0 | off | 20,000 | 20,000 | 0 | 0 | 0 |
 
-- In the two "not seen" cases the agent was held still, so nothing proved that the 50 waiting lines were the same in each copy. All 5 × 50 were kept and marked.
-- In the "seen" case 84,603 repeats were proved and shown once. The 100 uncertain lines there were new: the app wrote them before the agent's first look in that copy.
-- [The run before it](https://github.com/softalpha0/Forklore/actions/runs/52396374484) had 2 failed jobs of 11: the test could not find the agent's process to hold it still. It is [saved too](evidence/run-52396374484/).
+- "Lines stored" is higher than "Lines written" where a line was kept twice. Each time, the lines that nothing proves are marked `uncertain`.
+- The cases where the app writes on kept 5 to 140 lines twice, marked. In the three earlier full runs it was 0 to 290.
+- In the two "not seen" cases the agent was held still, so nothing proved that the 50 waiting lines were the same in each copy. All 5 × 50 were kept and marked. The same goes for the 10 lines in the new file of the "rotated" case, which every copy has.
+- In the "seen" case 98,721 repeats were proved and shown once.
+- In the full-disk case the app had to wait after 6,695 lines, with 16 MiB free. It went on once there was room, and no line was lost.
+- In the case with the original removed, one machine was copied before its agent ran. `tree` says so instead of naming a wrong parent.
+
+Every failed run is saved too:
+
+| Run | Failed | Why |
+|---|---|---|
+| [52396374484](https://github.com/softalpha0/Forklore/actions/runs/52396374484) | 2 of 11 jobs | The test could not find the agent's process to hold it still |
+| [52401512630](https://github.com/softalpha0/Forklore/actions/runs/52401512630) | 1 of 15 jobs, twice | The test app wrote its last 100 lines to a file that was not followed |
+| [52403210311](https://github.com/softalpha0/Forklore/actions/runs/52403210311) | 2 of 15 jobs | `tree` showed a copy of a copy under the wrong machine: a fault in Forklore, fixed since. And the test had too little time to fill a disk |
 
 ### The feasibility checks
 
