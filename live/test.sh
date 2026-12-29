@@ -24,6 +24,10 @@ for story in 1 2 3; do
     [ -z "$things" ] || [ "$things" = "$(left)" ] || fail "there is not the same left after each story: $things, then $(left)"
     things=$(left)
 done
+machine=$(sudo sh -c 'set -a; . /etc/forklore/live.env; vx machine list --json' | grep -o 'mch_[0-9a-f]*' | tail -1)
+sudo sh -c "set -a; . /etc/forklore/live.env
+    vx machine exec --no-terminal $machine -- sh -c 'wget -q -T 5 -O /dev/null http://1.1.1.1/ && echo reached || echo no way out'" |
+    grep -q 'no way out' || fail "a machine reaches the internet"
 sudo systemctl start forklore-story.timer
 
 for method in POST PUT DELETE; do

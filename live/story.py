@@ -206,7 +206,8 @@ def tell(network, image):
     orders = Orders()
     shop = ask(
         "machine", "create", disk_of(image), "--name", "shop", "--memory", "256M", "--net", f"eth0={network}",
-        "--service", "forklore", "--config", "forklore=" + json.dumps({"collector": HOST, "files": []}),
+        # The machines reach the collector, and nothing outside this server.
+        "--egress", "eth0=none", "--service", "forklore", "--config", "forklore=" + json.dumps({"collector": HOST, "files": []}),
         "--command", "/bin/sh", "--command", "-c", "--command",
         f"exec /virtax/services/forklore/bin/forklore run -- sh -c '{APP}'", "--wait",
     )["id"]

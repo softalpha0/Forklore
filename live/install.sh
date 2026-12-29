@@ -15,6 +15,7 @@ work=${WORK:-$HOME/virtax}
 version=$(tr -d '[:space:]' < "$repo/gates/virtax.version")
 releases=https://storage.googleapis.com/virtax-releases
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+card=$(ip -4 route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
 say() { printf '\n== %s\n' "$*"; }
 
 if [ -z "${SITE:-}" ]; then
@@ -80,8 +81,8 @@ curl -fsSL --retry 3 "$releases/install-virtax-install.sh" | VIRTAX_VERSION=$ver
 curl -fsSL --retry 3 "$releases/install-vx.sh" | VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=$work/bin sh
 sudo install -m 755 bin/vx /usr/local/bin/vx
 
-# No ingress node: it would take ports 80 and 443 of this address, and here the page has them. Without
-# one, and without `outside`, nobody reaches the machines from the internet, nor they the internet.
+# No ingress node: it would take ports 80 and 443 of this address, and here the page has them. So
+# nobody reaches the machines from the internet either.
 cat > cluster.toml <<T
 [release]
 url = "$releases"
@@ -90,6 +91,9 @@ version = "$version"
 [cluster]
 ssh = "virtax-itself"
 at = "$ip"
+
+[cluster.worker]
+outside = "$card"
 
 [[control]]
 name = "ctl-0"
