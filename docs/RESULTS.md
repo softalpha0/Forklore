@@ -23,6 +23,7 @@ Every failed run is saved too:
 | [52429159699](https://github.com/softalpha0/Forklore/actions/runs/52429159699), [52429917001](https://github.com/softalpha0/Forklore/actions/runs/52429917001) | 1 of 2 live demo jobs | A bare Ubuntu 26.04 lacked the C library's files for the build. Then the build was good, and the check after it was wrong |
 | [52439914745](https://github.com/softalpha0/Forklore/actions/runs/52439914745) | 1 of 4 live demo jobs | Deleting the server on the stand-in for AWS left its key pair and network card. That plan was dropped, and its scripts are gone |
 | [52442525135](https://github.com/softalpha0/Forklore/actions/runs/52442525135) | 1 of 3 live demo jobs | The script that looks at the page from outside was not marked as one to run. The three stories before it were good |
+| [52452609318](https://github.com/softalpha0/Forklore/actions/runs/52452609318) | 1 of 3 live demo jobs | The test itself: it deleted a file of systemd-resolved, which was still running and wrote it again. It stopped before the demo was installed |
 
 ## The feasibility checks
 

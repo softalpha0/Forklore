@@ -70,9 +70,16 @@ jobs:
           sudo systemctl mask ssh.socket
           sudo rm -f /etc/ssh/ssh_host_*
           if timeout 3 bash -c '</dev/tcp/127.0.0.1/22'; then echo "port 22 is open"; exit 1; fi
-      - name: No file of systemd-resolved, as on a machine of boxd
+      - name: No systemd-resolved, as on a machine of boxd
         run: |
-          sudo rm /run/systemd/resolve/resolv.conf
+          grep '^nameserver' /run/systemd/resolve/resolv.conf > servers
+          # Running, it would write its file anew.
+          sudo systemctl mask --now systemd-resolved
+          sudo rm -rf /run/systemd/resolve
+          sudo rm /etc/resolv.conf
+          sudo install -m 644 servers /etc/resolv.conf
+          rm servers
+          cat /etc/resolv.conf
           getent hosts github.com
       - run: live/check.sh
       - run: systemctl is-active ssh.service && systemctl is-enabled ssh.service
