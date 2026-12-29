@@ -99,10 +99,15 @@ def read(path):
     return found
 before, after = read(sys.argv[1]), read(sys.argv[2])
 after[1]["Reservations"] = [r for r in after[1]["Reservations"] if r["Instances"][0]["InstanceId"] != sys.argv[3]]
-if before != after:
-    for a, b in zip(before, after):
-        if a != b:
-            print("before:", json.dumps(a)[:1500], "\nafter: ", json.dumps(b)[:1500])
+wrong = 0
+for a, b in zip(before, after):
+    if isinstance(a, dict):
+        (a,), (b,) = a.values(), b.values()
+    for one in [one for one in a if one not in b]:
+        wrong += print("changed or gone:", json.dumps(one)) or 1
+    for one in [one for one in b if one not in a]:
+        wrong += print("new, or as it is now:", json.dumps(one)) or 1
+if wrong:
     sys.exit("WRONG: the other project is not as it was")
 P
 echo "ok: made, shown and deleted, and the other project is as it was"

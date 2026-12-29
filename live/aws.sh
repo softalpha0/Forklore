@@ -29,7 +29,7 @@ ours() {
     case $1 in
         instances) query='Reservations[].Instances[].InstanceId' ;;
         volumes) query='Volumes[].VolumeId' ;;
-        key-pairs) query='KeyPairs[].KeyPairId' ;;
+        key-pairs) query='KeyPairs[].KeyName' ;;
         security-groups) query='SecurityGroups[].GroupId' ;;
         subnets) query='Subnets[].SubnetId' ;;
         route-tables) query='RouteTables[].RouteTableId' ;;
@@ -168,7 +168,7 @@ T
     server=$(aws ec2 run-instances --image-id "$image" --instance-type $TYPE --count 1 --key-name $NAME \
         --cpu-options NestedVirtualization=enabled \
         --instance-initiated-shutdown-behavior stop \
-        --network-interfaces "DeviceIndex=0,SubnetId=$subnet,Groups=$group,AssociatePublicIpAddress=true" \
+        --network-interfaces "DeviceIndex=0,SubnetId=$subnet,Groups=$group,AssociatePublicIpAddress=true,DeleteOnTermination=true" \
         --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$DISK,VolumeType=gp3,Encrypted=true,DeleteOnTermination=true}" \
         --metadata-options HttpTokens=required,HttpPutResponseHopLimit=1 \
         --user-data "$(first_start)" \
@@ -199,7 +199,7 @@ delete() {
         aws ec2 wait instance-terminated --instance-ids $servers
     fi
     for id in $(ours volumes); do aws ec2 delete-volume --volume-id "$id"; done
-    for id in $(ours key-pairs); do aws ec2 delete-key-pair --key-pair-id "$id" >/dev/null; done
+    for id in $(ours key-pairs); do aws ec2 delete-key-pair --key-name "$id" >/dev/null; done
     for id in $(ours security-groups); do aws ec2 delete-security-group --group-id "$id" >/dev/null; done
     for id in $(aws ec2 describe-route-tables --filters "$OURS" --output text \
         --query 'RouteTables[].Associations[?SubnetId].RouteTableAssociationId'); do
