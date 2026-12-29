@@ -46,4 +46,4 @@ SITE=forklore.example.com live/install.sh
 - The machines cannot reach the internet, and nobody on the internet can reach them.
 - The hooks are on, as the README advises.
 
-[`test.sh`](test.sh) holds a server to all of this. The [Live server](../.github/workflows/live.yml) workflow runs it on a fresh runner.
+[`test.sh`](test.sh) holds a server to all of this. The [Live server](../.github/workflows/live.yml) workflow runs it on a fresh runner. In [the last run](https://github.com/softalpha0/Forklore/actions/runs/52431038555) the same number of machines, points and disks was left after each of three stories.
