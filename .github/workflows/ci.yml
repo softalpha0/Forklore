@@ -45,6 +45,11 @@ jobs:
           target/release/forklore page --store "$STORE" --save /tmp/large.html
           ls -l /tmp/large.html
           node tests/page/large.js file:///tmp/large.html "$MANY"
+      - name: Saved, and handed out by a web server
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp >/dev/null 2>&1 &
+          until curl -s -o /dev/null http://127.0.0.1:8000/large.html -r 0-1; do sleep 1; done
+          node tests/page/large.js http://127.0.0.1:8000/large.html "$MANY"
       - name: Served
         run: |
           target/release/forklore page --store "$STORE" &

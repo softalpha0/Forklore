@@ -85,7 +85,7 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
 }
 </style>
 </head>
-<body>
+<body data-from="file">
 <header>
   <h1>Forklore</h1>
   <span id="sum"></span>
@@ -107,7 +107,7 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
     <div id="log" tabindex="0" aria-label="Lines"></div>
   </section>
 </main>
-<script type="application/json" id="front">{"doubts":["copied while the line was taken","the generation id could not be read","may have been written before the copy",null,null,null,null,null],"lines":205,"machines":[{"empty":false,"heard":true,"id":"mch_0189be9e3924681fcf34","lines":15,"missed":false,"name":"web-4","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_08cab213f1782ab18947","lines":10,"missed":false,"name":"web-7","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_0b4ae446d7ad1775216b","lines":10,"missed":false,"name":"web-6","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_1168d9aa38df0ae6b0ef","lines":10,"missed":false,"name":"web-8","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_1abd71c94b503247b8ba","lines":10,"missed":false,"name":"web-1-a","parent":6,"sent":true},{"empty":false,"heard":true,"id":"mch_2ce494078bd49821a536","lines":8,"missed":false,"name":"web-4-back","parent":0,"sent":true},{"empty":false,"heard":true,"id":"mch_6f2587fc500f15ecffff","lines":15,"missed":false,"name":"web-1","parent":7,"sent":true},{"empty":true,"heard":true,"id":"mch_71b5bbf178ad080409f6","lines":50,"missed":false,"name":"shop","parent":null,"sent":false},{"empty":false,"heard":true,"id":"mch_792369616ec37c9cfb4d","lines":20,"missed":false,"name":"web-3","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_ac415f83c79714f2cfe2","lines":25,"missed":false,"name":"web-2","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_aecd5bd6a74d61e23004","lines":10,"missed":false,"name":"web-5","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_cdefd55392bf084d7864","lines":10,"missed":false,"name":"web-3-a","parent":8,"sent":true},{"empty":false,"heard":true,"id":"mch_fadfa56790f19f5ae991","lines":12,"missed":false,"name":"web-2-back","parent":9,"sent":true}],"parts":[0],"recorded":{"about":"A test app on 13 machines of virtax 0.1.25, on a GitHub runner, with every hook off.","run":"https://github.com/softalpha0/Forklore/actions/runs/52418900444"},"records":205,"rollbacks":[[9,12],[0,5]],"senders":[6,9,8,0,10,2,1,3,4,12,11,5],"version":1798507717274,"wrong":0}</script>
+<script type="application/json" id="front">{"doubts":["copied while the line was taken","the generation id could not be read","may have been written before the copy",null,null,null,null,null],"lines":205,"machines":[{"empty":false,"heard":true,"id":"mch_0189be9e3924681fcf34","lines":15,"missed":false,"name":"web-4","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_08cab213f1782ab18947","lines":10,"missed":false,"name":"web-7","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_0b4ae446d7ad1775216b","lines":10,"missed":false,"name":"web-6","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_1168d9aa38df0ae6b0ef","lines":10,"missed":false,"name":"web-8","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_1abd71c94b503247b8ba","lines":10,"missed":false,"name":"web-1-a","parent":6,"sent":true},{"empty":false,"heard":true,"id":"mch_2ce494078bd49821a536","lines":8,"missed":false,"name":"web-4-back","parent":0,"sent":true},{"empty":false,"heard":true,"id":"mch_6f2587fc500f15ecffff","lines":15,"missed":false,"name":"web-1","parent":7,"sent":true},{"empty":true,"heard":true,"id":"mch_71b5bbf178ad080409f6","lines":50,"missed":false,"name":"shop","parent":null,"sent":false},{"empty":false,"heard":true,"id":"mch_792369616ec37c9cfb4d","lines":20,"missed":false,"name":"web-3","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_ac415f83c79714f2cfe2","lines":25,"missed":false,"name":"web-2","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_aecd5bd6a74d61e23004","lines":10,"missed":false,"name":"web-5","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_cdefd55392bf084d7864","lines":10,"missed":false,"name":"web-3-a","parent":8,"sent":true},{"empty":false,"heard":true,"id":"mch_fadfa56790f19f5ae991","lines":12,"missed":false,"name":"web-2-back","parent":9,"sent":true}],"parts":[0],"recorded":{"about":"A test app on 13 machines of virtax 0.1.25, on a GitHub runner, with every hook off.","run":"https://github.com/softalpha0/Forklore/actions/runs/52418900444"},"records":205,"rollbacks":[[9,12],[0,5]],"senders":[6,9,8,0,10,2,1,3,4,12,11,5],"version":1798508075538,"wrong":0}</script>
 <script>
 "use strict";
 // In the order of the numbers the lines come with.
@@ -128,7 +128,8 @@ const el = (tag, name, text) => {
 const by = (id) => document.getElementById(id);
 const count = (n) => n.toLocaleString("en");
 const many = (n, word) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
-const served = location.protocol.startsWith("http");
+// A saved file has everything in it, also when a web server hands it out.
+const served = document.body.dataset.from === "forklore";
 const hidden = new Set();
 let front = JSON.parse(by("front").textContent);
 let picked = null;
@@ -213,7 +214,14 @@ function drawTree() {
     const lead = el("span", "twigs");
     twigs.forEach((twig) => lead.append(el("span", `twig ${twig}`)));
     button.append(lead, name, el("span", "count", count(lines)));
-    button.onclick = () => { picked = at; from = 0; drawTree(); drawLog(true); };
+    button.onclick = () => {
+      picked = at;
+      from = 0;
+      // They would still lead to places of the machine before.
+      by("pages").hidden = true;
+      drawTree();
+      drawLog(true);
+    };
     tree.append(button);
     return button;
   };
@@ -339,10 +347,13 @@ function draw(top) {
   label.hidden = !front.recorded;
   if (front.recorded) {
     const link = el("a", "", "Open the run");
+    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${front.recorded.about} `);
     // A store can come from anyone: nothing but a web address may be opened from here.
-    if (front.recorded.run.startsWith("https://")) link.href = front.recorded.run;
-    link.rel = "noopener";
-    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${front.recorded.about} `, link);
+    if (front.recorded.run.startsWith("https://")) {
+      link.href = front.recorded.run;
+      link.rel = "noopener";
+      label.append(link);
+    }
   }
   drawTree();
   drawLog(top);

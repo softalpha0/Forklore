@@ -85,7 +85,7 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
 }
 </style>
 </head>
-<body>
+<body data-from="file">
 <header>
   <h1>Forklore</h1>
   <span id="sum"></span>
@@ -128,7 +128,8 @@ const el = (tag, name, text) => {
 const by = (id) => document.getElementById(id);
 const count = (n) => n.toLocaleString("en");
 const many = (n, word) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
-const served = location.protocol.startsWith("http");
+// A saved file has everything in it, also when a web server hands it out.
+const served = document.body.dataset.from === "forklore";
 const hidden = new Set();
 let front = JSON.parse(by("front").textContent);
 let picked = null;
@@ -213,7 +214,14 @@ function drawTree() {
     const lead = el("span", "twigs");
     twigs.forEach((twig) => lead.append(el("span", `twig ${twig}`)));
     button.append(lead, name, el("span", "count", count(lines)));
-    button.onclick = () => { picked = at; from = 0; drawTree(); drawLog(true); };
+    button.onclick = () => {
+      picked = at;
+      from = 0;
+      // They would still lead to places of the machine before.
+      by("pages").hidden = true;
+      drawTree();
+      drawLog(true);
+    };
     tree.append(button);
     return button;
   };
@@ -339,10 +347,13 @@ function draw(top) {
   label.hidden = !front.recorded;
   if (front.recorded) {
     const link = el("a", "", "Open the run");
+    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${front.recorded.about} `);
     // A store can come from anyone: nothing but a web address may be opened from here.
-    if (front.recorded.run.startsWith("https://")) link.href = front.recorded.run;
-    link.rel = "noopener";
-    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${front.recorded.about} `, link);
+    if (front.recorded.run.startsWith("https://")) {
+      link.href = front.recorded.run;
+      link.rel = "noopener";
+      label.append(link);
+    }
   }
   drawTree();
   drawLog(top);

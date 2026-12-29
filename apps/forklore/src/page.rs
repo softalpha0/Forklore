@@ -217,6 +217,7 @@ impl Book {
             [""] => {
                 self.look()?;
                 let (before, after) = page(&self.front);
+                let before = before.replacen("data-from=\"file\"", "data-from=\"forklore\"", 1);
                 Some(("text/html; charset=utf-8", before + &after))
             }
             ["front"] => {

@@ -31,7 +31,8 @@ const expect = (what, found, wanted) => {
     await click();
     await shown(first);
     console.log(`${what}: ${Date.now() - start} ms`);
-    if (where) expect(what, await page.locator("#where").textContent(), where);
+    await page.waitForFunction((where) => document.querySelector("#where").textContent === where, where, { timeout: 10000 })
+      .catch(async () => expect(what, await page.locator("#where").textContent(), where));
     expect(`${what}, lines on the screen`, (await rows.count()) <= 1500, true);
   };
   const button = (name) => () => page.getByRole("button", { name, exact: true }).click();
@@ -50,7 +51,7 @@ const expect = (what, found, wanted) => {
   await page.locator("#kinds button").first().click();
 
   // The other copy ends with one line that is in the store in nine pieces.
-  await step("the other copy", machine("shop-3"), "order 1 paid by card", null);
+  await step("the other copy", machine("shop-3"), "order 1 paid by card", `1 to 1,500 of ${n(half + most + 1)}`);
   await button("Last")();
   await page.waitForFunction(() => document.querySelector("#log .line.long"), null, { timeout: 60000 }).catch(() => wrong.push("no long line"));
   const long = await rows.last().textContent();
