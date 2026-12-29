@@ -21,6 +21,7 @@ Every failed run is saved too:
 | [52425415095](https://github.com/softalpha0/Forklore/actions/runs/52425415095) | 1 of 34 jobs, 8 cancelled | `forklore rollback` started the new machine without the place where its second disk was mounted: a fault in Forklore, fixed since. The rest was cancelled for the run with the fix |
 | [52426697416](https://github.com/softalpha0/Forklore/actions/runs/52426697416), [52427070356](https://github.com/softalpha0/Forklore/actions/runs/52427070356), [52427713805](https://github.com/softalpha0/Forklore/actions/runs/52427713805) | The live demo's install | Three faults in its script: it asked for a second Docker, did not name the server's network card to virtax, and let the web server ask for port 80 of every address, where the collector has one |
 | [52429159699](https://github.com/softalpha0/Forklore/actions/runs/52429159699), [52429917001](https://github.com/softalpha0/Forklore/actions/runs/52429917001) | 1 of 2 live demo jobs | A bare Ubuntu 26.04 lacked the C library's files for the build. Then the build was good, and the check after it was wrong |
+| [52439914745](https://github.com/softalpha0/Forklore/actions/runs/52439914745) | 1 of 4 live demo jobs | Deleting the server on the stand-in for AWS left its key pair and network card. Fixed since |
 
 ## The feasibility checks
 
