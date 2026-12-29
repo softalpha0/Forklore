@@ -4,6 +4,8 @@
 }
 
 {$SITE} {
+	# This address alone: the collector has port 80 of an address of its own, inside virtax.
+	bind {$ADDRESS}
 	root * /var/www/forklore
 	encode gzip
 	@write not method GET HEAD

@@ -3,7 +3,10 @@
 # nothing of the one before is left, only the page can be reached from outside, and only to read.
 set -euo pipefail
 site=${SITE:-localhost}
-page() { curl -fsSk "https://$site/"; }
+ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+# At the address the internet's traffic comes in by.
+get() { curl -sk --resolve "$site:443:$ip" --resolve "$site:80:$ip" "$@"; }
+page() { get -fS "https://$site/"; }
 left() {
     sudo sh -c 'set -a; . /etc/forklore/live.env
         for what in machine point disk; do vx $what list --json | grep -c "\"id\"" || true; done' | tr '\n' ' '
@@ -31,17 +34,17 @@ sudo sh -c "set -a; . /etc/forklore/live.env
 sudo systemctl start forklore-story.timer
 
 for method in POST PUT DELETE; do
-    code=$(curl -sk -o /dev/null -w '%{http_code}' -X $method "https://$site/")
+    code=$(get -o /dev/null -w '%{http_code}' -X $method "https://$site/")
     [ "$code" = 405 ] || fail "$method was answered with $code"
 done
 for path in store.db .env ../forklore/store.db front view/1/all; do
-    code=$(curl -sk --path-as-is -o /dev/null -w '%{http_code}' "https://$site/$path")
+    code=$(get --path-as-is -o /dev/null -w '%{http_code}' "https://$site/$path")
     [ "$code" = 404 ] || fail "/$path was answered with $code"
 done
-code=$(curl -s -o /dev/null -w '%{http_code}' "http://$site/")
+code=$(get -o /dev/null -w '%{http_code}' "http://$site/")
 [ "$code" = 308 ] || fail "http was answered with $code"
 page | grep -qiE 'api[-_]key|VIRTAX_API' && fail "the page has something of the key"
 for port in 80 443; do
-    sudo ss -Hltnp "sport = :$port" | grep -q caddy || fail "port $port is not the web server's"
+    sudo ss -Hltnp "src $ip:$port" | grep -q caddy || fail "port $port is not the web server's"
 done
 echo "ok"

@@ -128,7 +128,7 @@ sudo install -d -m 755 /var/www/forklore /opt/forklore
 [ -e /var/www/forklore/index.html ] || sudo install -m 644 "$repo/demo/forklore.html" /var/www/forklore/index.html
 sudo install -m 644 "$repo/live/Caddyfile" /etc/caddy/Caddyfile
 sudo install -d /etc/systemd/system/caddy.service.d
-printf '[Service]\nEnvironment="SITE=%s"\n' "$SITE" | sudo tee /etc/systemd/system/caddy.service.d/site.conf >/dev/null
+printf '[Service]\nEnvironment="SITE=%s" "ADDRESS=%s"\n' "$SITE" "$ip" | sudo tee /etc/systemd/system/caddy.service.d/site.conf >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable -q caddy && sudo systemctl restart caddy
 

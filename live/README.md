@@ -42,6 +42,7 @@ SITE=forklore.example.com live/install.sh
 ## What is different from a normal cluster
 
 - There is no ingress node. It would take ports 80 and 443 of the server's address, and here the page has them.
+- The web server takes these ports of the server's own address only. The collector has port 80 too, at an address inside virtax, and a web server that asks for every address does not start.
 - The machines cannot reach the internet, and nobody on the internet can reach them.
 - The hooks are on, as the README advises.
 
