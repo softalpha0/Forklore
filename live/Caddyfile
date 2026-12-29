@@ -1,0 +1,19 @@
+# The page, to read only: files are the one thing this server hands out. There is nothing behind it.
+{
+	admin off
+}
+
+{$SITE} {
+	root * /var/www/forklore
+	encode gzip
+	@write not method GET HEAD
+	respond @write 405
+	file_server
+	header {
+		Cache-Control "no-cache"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+}

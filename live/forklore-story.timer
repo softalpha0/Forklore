@@ -1,0 +1,10 @@
+[Unit]
+Description=A new Forklore story every few minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=8min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,39 @@
+name: Live server
+
+# Installs the live demo on a fresh runner as on a server of one's own, and plays the story three
+# times: each has to be on the page, and what the one before left has to be gone.
+
+on:
+  push:
+    branches: [live-server]
+    paths:
+      - .github/workflows/live.yml
+      - live/**
+      - apps/**
+      - packages/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SITE: localhost
+      POOL: 16GiB
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room for the pool
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+      - run: live/install.sh
+      - name: Three stories, and the page
+        run: live/test.sh
+      - name: What the story said
+        if: always()
+        run: |
+          sudo journalctl -u forklore-story.service -u caddy --no-pager -o short-iso | tail -150
+          sudo find /var/lib/virtax -name log -path '*forklore*' -exec tail -n 40 {} + || true
