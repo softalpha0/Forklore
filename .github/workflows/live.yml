@@ -87,6 +87,8 @@ jobs:
       - run: live/install.sh
       - name: Three stories, and the page
         run: live/test.sh
+      - name: A second install does not stop the web server
+        run: live/again.sh
       - name: What the story said
         if: always()
         run: |
