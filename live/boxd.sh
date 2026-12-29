@@ -9,7 +9,7 @@ set -euo pipefail
 exec </dev/null
 export MSYS_NO_PATHCONV=1  # Git Bash on Windows would make its own paths of ours
 name=forklore
-branch=${BRANCH:-live-server}
+branch=${BRANCH:-main}
 here=$(cd "$(dirname "$0")" && pwd)
 on() { boxd machine exec "$name" --timeout "$1" -- "$2"; }
 about() { boxd machine get "$name" --json 2>/dev/null | sed -n "s/^ *\"$1\": *\"\{0,1\}\([^\",]*\).*/\1/p" | head -1; }

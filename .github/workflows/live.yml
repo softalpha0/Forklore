@@ -5,7 +5,7 @@ name: Live server
 
 on:
   push:
-    branches: [live-server]
+    branches: [main]
     paths:
       - .github/workflows/live.yml
       - live/**
