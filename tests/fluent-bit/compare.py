@@ -84,6 +84,11 @@ def queued(machine):
     return int(inside(machine, "find /var/lib/fluent-bit/storage /data/storage -name '*.flb' 2>/dev/null | wc -l"))
 
 
+def complaints(machine):
+    said = inside(machine, "cat /fluent-bit.log").decode(errors="replace").splitlines()
+    return [line for line in said if any(word in line for word in ("[error]", "[ warn]", "[cio", "backlog"))]
+
+
 def settled(central, since, machines, quiet=15, longest=1500):
     """What arrived, once nothing more came for a while and nobody has anything left to send.
 
@@ -99,8 +104,8 @@ def settled(central, since, machines, quiet=15, longest=1500):
             break
         time.sleep(1)
     left = {one: parts for one in machines if (parts := queued(one))}
-    if left:
-        log("still not sent:", left)
+    for one, parts in left.items():
+        log("parts still on the disk and not sent:", parts, *(f"\n  {line}" for line in complaints(one)[-6:]))
     waited = {"seconds_until_the_last_line": round(last - begin), "parts_never_sent": sum(left.values())}
     return central.lines(since), waited
 
@@ -224,17 +229,19 @@ def kills(cluster, central, since):
         else:
             until("the end of the app", lambda: truth(machine)[-1] == ["done"], 60)
             events = events_of({"": machine})
-        got, _ = settled(central, since, [machine])
+        # No copy, so no dead connection: every try is over in seconds.
+        got, waited = settled(central, since, [machine], longest=180)
         if WHEN == "machine":
             # A line can have left the machine before the log itself was on the disk. The app wrote it.
             events |= {(line, ()) for line in got}
         one = {"round": number, "kill": round(moment, 3)} | count(events, got)
+        one["parts_never_sent"] = waited["parts_never_sent"]
         rounds.append(one)
         log(one)
         cluster.remove(machine)
     (OUT / "rounds.jsonl").write_text("".join(json.dumps(one) + "\n" for one in rounds))
     show(OUT / "rounds.jsonl")
-    keys = ("lines_written", "lines_stored", "lost", "repeated_without_a_mark")
+    keys = ("lines_written", "lines_stored", "lost", "repeated_without_a_mark", "parts_never_sent")
     return {
         "rounds": len(rounds), "rounds_with_a_loss": sum(one["lost"] > 0 for one in rounds),
         "rounds_with_a_repeat": sum(one["repeated_without_a_mark"] > 0 for one in rounds),
