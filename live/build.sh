@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 echo "== Tools"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-    caddy curl gcc jq musl-tools openssh-server python3 $(command -v docker >/dev/null || echo docker.io) >/dev/null
+    build-essential caddy curl jq musl-tools openssh-server python3 $(command -v docker >/dev/null || echo docker.io) >/dev/null
 export PATH=$HOME/.cargo/bin:$PATH
 command -v cargo >/dev/null || curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal
 

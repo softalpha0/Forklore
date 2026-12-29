@@ -192,7 +192,7 @@ The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the f
 2. Build Forklore, one static program. You need [Rust](https://rustup.rs) and a C compiler:
 
    ```bash
-   sudo apt-get install gcc musl-tools && rustup target add x86_64-unknown-linux-musl
+   sudo apt-get install build-essential musl-tools && rustup target add x86_64-unknown-linux-musl
    ```
 
    ```bash
