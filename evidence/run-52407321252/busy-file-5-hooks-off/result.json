@@ -1,0 +1,22 @@
+{
+  "when": "busy",
+  "source": "file",
+  "copies": 5,
+  "hooks": "off",
+  "ok": true,
+  "machines": 6,
+  "lines_written": 97090,
+  "lines_stored": 97090,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 411,
+  "proven_repeats_shown_once": 0,
+  "delivered_by_a_copy": 0,
+  "copies_under_the_nearest_known_one": 0,
+  "records": 97090,
+  "reasons": {
+    "may have been written before the copy": 411
+  },
+  "wrong": []
+}

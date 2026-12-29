@@ -1,0 +1,17 @@
+{
+  "who": "machine",
+  "where": "any",
+  "seed": 2785423864,
+  "rounds_wanted": 25,
+  "ok": true,
+  "rounds": 25,
+  "rounds_ok": 25,
+  "lines_written": 28940,
+  "lines_stored": 28940,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 0,
+  "only_in_its_memory": 0,
+  "wrong": []
+}

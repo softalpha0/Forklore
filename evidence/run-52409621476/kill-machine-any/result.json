@@ -1,0 +1,20 @@
+{
+  "who": "machine",
+  "where": "any",
+  "seed": 2473917241,
+  "rounds_wanted": 25,
+  "ok": false,
+  "rounds": 25,
+  "rounds_ok": 23,
+  "lines_written": 22922,
+  "lines_stored": 22922,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 0,
+  "only_in_its_memory": 0,
+  "wrong": [
+    "round 6 (pipe): not finished: a hello: not in 60 s (None)",
+    "round 8 (pipe): not finished: a hello: not in 60 s (None)"
+  ]
+}

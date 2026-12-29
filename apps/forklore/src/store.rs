@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use prost::Message;
 use record::{Hash, Id, NO_PARENT, Origin, Record};
-use rusqlite::{Connection, OpenFlags, Row, Transaction, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, Transaction, params};
 
 use crate::Failure;
 use crate::proto::forklore::{self as proto, PullAnswer};
@@ -24,8 +24,6 @@ pub struct Store {
 pub struct Machine {
     pub id: String,
     pub name: String,
-    /// The point it was started from.
-    pub point: Option<String>,
 }
 
 /// A record as it is stored.
@@ -39,12 +37,55 @@ pub struct Stored {
     pub repeat_of: Option<Hash>,
 }
 
+impl Stored {
+    /// The hash of the record that stands for its line.
+    pub fn line(&self) -> Hash {
+        self.repeat_of.unwrap_or(self.hash)
+    }
+}
+
+/// What a machine wrote after a point was undone, and another went on from there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rollback {
+    pub machine: String,
+    pub successor: String,
+    /// The point it went on from, when Forklore did the rollback.
+    pub point: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Undone {
+    pub rollbacks: Vec<Rollback>,
+    /// The records that stand for undone lines, and the machine that wrote each.
+    pub lines: HashMap<Hash, String>,
+}
+
+impl Undone {
+    /// How many of the lines this machine wrote.
+    pub fn count_of(&self, machine: &str) -> usize {
+        self.lines.values().filter(|author| *author == machine).count()
+    }
+}
+
+/// The machine, and those it comes from, nearest first.
+pub fn line_of<'a>(members: &'a [Member], id: &'a str) -> Vec<&'a str> {
+    let mut line = vec![id];
+    while let Some(parent) = members
+        .iter()
+        .find(|member| Some(member.id.as_str()) == line.last().copied())
+        .and_then(|member| member.parent.as_deref())
+        && !line.contains(&parent)
+    {
+        line.push(parent);
+    }
+    line
+}
+
 /// A machine and the one it was copied from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
     pub id: String,
     pub name: String,
-    pub point: Option<String>,
     pub parent: Option<String>,
     /// There was a machine between the parent and this one that no agent noted, so the parent is
     /// only the nearest one that is known.
@@ -88,7 +129,7 @@ impl Store {
              CREATE INDEX IF NOT EXISTS origins ON records (origin, source, epoch, start);
              -- head: the machine's last record. heard: when it last answered.
              CREATE TABLE IF NOT EXISTS machines (
-                 id TEXT PRIMARY KEY, name TEXT NOT NULL, point TEXT, head BLOB NOT NULL, heard INTEGER NOT NULL);
+                 id TEXT PRIMARY KEY, name TEXT NOT NULL, head BLOB NOT NULL, heard INTEGER NOT NULL);
              -- Which machine a generation is, from pulls: the machine that virtax reached by its id
              -- answered with it. Should two machines ever answer with one, whose it is is not known.
              CREATE TABLE IF NOT EXISTS generations (
@@ -97,7 +138,12 @@ impl Store {
              CREATE TABLE IF NOT EXISTS lives (
                  machine TEXT NOT NULL, n INTEGER NOT NULL, generation BLOB NOT NULL, named TEXT,
                  number INTEGER NOT NULL,
-                 PRIMARY KEY (machine, n));",
+                 PRIMARY KEY (machine, n));
+             -- What people said was undone: what the machine wrote and its successor does not have. The
+             -- successor went on from an earlier point, which is known when Forklore did the rollback.
+             CREATE TABLE IF NOT EXISTS undone (
+                 machine TEXT NOT NULL, successor TEXT NOT NULL, point TEXT, at INTEGER NOT NULL,
+                 PRIMARY KEY (machine, successor));",
         )?;
         Ok(Self { db })
     }
@@ -109,6 +155,33 @@ impl Store {
         db.pragma_update(None, "query_only", true)?;
         db.busy_timeout(Duration::from_secs(5))?;
         Ok(Self { db })
+    }
+
+    /// Opens a store that is there already, to note something in it beside the collector.
+    pub fn note(path: &Path) -> Result<Self, Failure> {
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        db.pragma_update(None, "synchronous", "FULL")?;
+        db.busy_timeout(Duration::from_secs(5))?;
+        Ok(Self { db })
+    }
+
+    /// Notes that `successor` goes on in the place of `machine`, from an earlier point.
+    pub fn undo(&self, machine: &str, successor: &str, point: Option<&str>) -> Result<(), Failure> {
+        self.db.execute(
+            "INSERT INTO undone (machine, successor, point, at) VALUES (?, ?, ?, ?)
+             ON CONFLICT DO UPDATE SET point = coalesce(point, excluded.point)",
+            params![machine, successor, point, now()],
+        )?;
+        Ok(())
+    }
+
+    /// Takes such a note back. False when there was none.
+    pub fn redo(&self, machine: &str, successor: &str) -> Result<bool, Failure> {
+        let gone = self
+            .db
+            .execute("DELETE FROM undone WHERE machine = ? AND successor = ?", params![machine, successor])?;
+        Ok(gone > 0)
     }
 
     /// Stores what a machine answered. It is synced to disk once this returns, with the hash of the
@@ -148,9 +221,12 @@ impl Store {
             None => wire::hash(&answer.head)?,
         };
         tx.execute(
-            "INSERT OR REPLACE INTO machines (id, name, point, head, heard) VALUES (?, ?, ?, ?, ?)",
-            params![machine.id, machine.name, machine.point, head, now()],
+            "INSERT OR REPLACE INTO machines (id, name, head, heard) VALUES (?, ?, ?, ?)",
+            params![machine.id, machine.name, head, now()],
         )?;
+        if last.is_some() {
+            crate::kill::at("collector-storing");
+        }
         tx.commit()?;
         Ok(last)
     }
@@ -164,6 +240,28 @@ impl Store {
     /// Every line of every machine, each once, in the order they came.
     pub fn all(&self) -> Result<Vec<Stored>, Failure> {
         self.records("WHERE repeat_of IS NULL ORDER BY n", [])
+    }
+
+    /// Every record in the order it came, repeats too, and each machine's last one.
+    pub fn everything(&self) -> Result<(Vec<Stored>, HashMap<String, Hash>), Failure> {
+        let mut asked = self.db.prepare("SELECT id, head FROM machines")?;
+        let heads = asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok((self.records("ORDER BY n", [])?, heads.collect::<Result<_, _>>()?))
+    }
+
+    /// For a store saved from a test run: the run's address, and what it shows.
+    pub fn recorded(&self) -> Result<Option<(String, String)>, Failure> {
+        let there: bool = self.db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'recorded')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !there {
+            return Ok(None);
+        }
+        let asked =
+            self.db.query_row("SELECT run, about FROM recorded", [], |row| Ok((row.get(0)?, row.get(1)?)));
+        Ok(asked.optional()?)
     }
 
     /// A machine's whole history: from its last record back, parent by parent, to the first record
@@ -213,15 +311,14 @@ impl Store {
     pub fn members(&self) -> Result<Vec<Member>, Failure> {
         let whose = self.whose()?;
         let mut members = BTreeMap::new();
-        let mut asked = self.db.prepare("SELECT id, name, point, heard FROM machines ORDER BY id")?;
+        let mut asked = self.db.prepare("SELECT id, name, heard FROM machines ORDER BY id")?;
         let known = asked.query_map([], |row| {
             Ok(Member {
                 id: row.get(0)?,
                 name: row.get(1)?,
-                point: row.get(2)?,
                 parent: None,
                 missed: false,
-                heard: Some(row.get::<_, i64>(3)?.cast_unsigned()),
+                heard: Some(row.get::<_, i64>(2)?.cast_unsigned()),
             })
         })?;
         for member in known {
@@ -258,7 +355,6 @@ impl Store {
                 let member = members.entry(one.clone()).or_insert_with(|| Member {
                     id: one.clone(),
                     name: String::new(),
-                    point: None,
                     parent: None,
                     missed: false,
                     heard: None,
@@ -270,6 +366,47 @@ impl Store {
             }
         }
         Ok(members.into_values().collect())
+    }
+
+    /// Which lines are undone. A machine that went on from the point has all that was recorded before
+    /// it, so what the undone machine wrote and that one does not have came after the point.
+    pub fn undone(&self, whose: &HashMap<Id, String>, members: &[Member]) -> Result<Undone, Failure> {
+        let mut asked = self.db.prepare("SELECT machine, successor, point FROM undone ORDER BY at")?;
+        let rows = asked.query_map([], |row| {
+            Ok(Rollback { machine: row.get(0)?, successor: row.get(1)?, point: row.get(2)? })
+        })?;
+        let mut undone = Undone { rollbacks: rows.collect::<Result<_, _>>()?, ..Undone::default() };
+        let mut authors: HashMap<&str, Vec<Hash>> = HashMap::new();
+        let all = if undone.rollbacks.is_empty() { Vec::new() } else { self.all()? };
+        for one in &all {
+            if let Some(author) = one.record.written_in().and_then(|generation| whose.get(&generation)) {
+                authors.entry(author).or_default().push(one.hash);
+            }
+        }
+        for one in &undone.rollbacks {
+            let heard = |id: &String| members.iter().any(|member| member.id == *id && member.heard.is_some());
+            if !heard(&one.successor) {
+                continue;
+            }
+            let (history, true) = self.history(&one.successor)? else { continue };
+            let went_on: HashSet<Hash> = history.iter().map(Stored::line).collect();
+            // A machine that was itself a rollback's successor takes back what the one before it wrote.
+            let mut line = vec![one.machine.as_str()];
+            let mut at = 0;
+            while at < line.len() {
+                let before = undone.rollbacks.iter().filter(|other| other.successor == line[at]);
+                let before: Vec<_> = before.map(|other| other.machine.as_str()).collect();
+                line.extend(before.into_iter().filter(|id| !line.contains(id)).collect::<Vec<_>>());
+                at += 1;
+            }
+            for author in line {
+                for hash in authors.get(author).into_iter().flatten().filter(|hash| !went_on.contains(*hash))
+                {
+                    undone.lines.insert(*hash, author.to_owned());
+                }
+            }
+        }
+        Ok(undone)
     }
 
     /// Checks the store against itself: every hash is made anew, and every parent looked up.

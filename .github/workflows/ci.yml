@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, collector]
+    branches: [main, collector, rollback-and-proof]
   pull_request:
 
 permissions:

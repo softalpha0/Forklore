@@ -5,6 +5,10 @@ edition.workspace = true
 publish.workspace = true
 description = "Collects logs from virtax machines and keeps one true history, copies and all."
 
+[features]
+# For the kill tests alone: see src/kill.rs.
+kill-points = []
+
 [dependencies]
 generation = { path = "../../packages/generation" }
 record = { path = "../../packages/record" }
@@ -12,7 +16,7 @@ libc = "0.2"
 prost = "0.14"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde_json = "1"
-tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-stream = { version = "0.1", features = ["net"] }
 tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "router", "server"] }
 tonic-prost = "0.14"

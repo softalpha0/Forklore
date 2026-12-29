@@ -55,7 +55,7 @@ fn answer(lives: &[(Id, &str)], head: Hash, records: &[Record]) -> PullAnswer {
 
 impl Place {
     fn take(&mut self, machine: &str, lives: &[(Id, &str)], head: Hash, records: &[Record]) {
-        let machine = Machine { id: machine.into(), name: String::new(), point: None };
+        let machine = Machine { id: machine.into(), name: String::new() };
         let last = self.store.take(&machine, answer(lives, head, records)).unwrap();
         assert_eq!(last, records.last().map(Record::hash));
     }
@@ -215,6 +215,59 @@ fn a_machine_that_slept_is_one_machine_in_the_tree() {
     assert_eq!(parents, [("original".into(), None), ("two".into(), Some("original".into()))]);
 }
 
+const G3: Id = [0xa3; 16];
+
+/// The bodies of the lines that are undone.
+fn taken_back(place: &Place) -> Vec<String> {
+    let (whose, members) = (place.store.whose().unwrap(), place.store.members().unwrap());
+    let undone = place.store.undone(&whose, &members).unwrap().lines;
+    place.store.all().unwrap().iter().filter(|one| undone.contains_key(&one.hash)).map(body).collect()
+}
+
+#[test]
+fn what_was_written_after_the_point_is_undone_and_kept() {
+    let mut place = place();
+    let before = chain(NO_PARENT, G0, &[(0, "one"), (4, "two")]);
+    let at = before[1].hash();
+    place.take("original", ORIGINAL, NO_PARENT, &before);
+    place.take("original", ORIGINAL, NO_PARENT, &chain(at, G0, &[(8, "gone 1"), (15, "gone 2")]));
+    place.store.undo("original", "one", Some("pnt")).unwrap();
+    // The new machine has not reported, so nothing is said yet.
+    assert!(taken_back(&place).is_empty());
+    place.take("one", ONE, NO_PARENT, &chain(at, G1, &[(8, "again")]));
+    assert_eq!(taken_back(&place), ["gone 1", "gone 2"]);
+    assert_eq!(place.bodies(), ["one", "two", "gone 1", "gone 2", "again"]);
+    assert_eq!(place.history("one"), ["one", "two", "again"]);
+    // A copy that was only a copy is not undone, though it has the undone lines in its history.
+    let tail = place.store.history("original").unwrap().0.last().unwrap().hash;
+    place.take("two", TWO, NO_PARENT, &chain(tail, G2, &[(22, "lives")]));
+    assert_eq!(taken_back(&place), ["gone 1", "gone 2"]);
+    place.check();
+    assert!(place.store.redo("original", "one").unwrap());
+    assert!(!place.store.redo("original", "one").unwrap());
+    assert!(taken_back(&place).is_empty());
+}
+
+#[test]
+fn going_back_further_undoes_what_the_first_rollback_had_kept() {
+    let mut place = place();
+    let lines = chain(NO_PARENT, G0, &[(0, "one"), (4, "two"), (8, "three")]);
+    place.take("original", ORIGINAL, NO_PARENT, &lines);
+    // First back to after "two", then back to after "one".
+    place.take("one", ONE, NO_PARENT, &chain(lines[1].hash(), G1, &[(8, "a")]));
+    place.store.undo("original", "one", Some("later")).unwrap();
+    assert_eq!(taken_back(&place), ["three"]);
+    let lives = &[(G0, "original"), (G3, "three")];
+    place.take("three", lives, NO_PARENT, &chain(lines[0].hash(), G3, &[(4, "b")]));
+    place.store.undo("one", "three", None).unwrap();
+    assert_eq!(taken_back(&place), ["two", "three", "a"]);
+    // Each counts for the machine that wrote it, not for the last one that was rolled back.
+    let (whose, members) = (place.store.whose().unwrap(), place.store.members().unwrap());
+    let undone = place.store.undone(&whose, &members).unwrap();
+    assert_eq!((undone.count_of("original"), undone.count_of("one"), undone.count_of("three")), (2, 1, 0));
+    assert_eq!(place.history("three"), ["one", "b"]);
+}
+
 #[test]
 fn a_machine_that_was_copied_before_its_agent_looked_is_missed_and_the_tree_says_so() {
     let mut place = place();
@@ -222,7 +275,7 @@ fn a_machine_that_was_copied_before_its_agent_looked_is_missed_and_the_tree_says
     // b was started from a and copied at once: c knows a, and that there was one more.
     let mut told = answer(&[(G0, "a"), (G2, "c")], NO_PARENT, &[]);
     told.lives[1].number = 2;
-    let c = Machine { id: "c".into(), name: String::new(), point: None };
+    let c = Machine { id: "c".into(), name: String::new() };
     place.store.take(&c, told).unwrap();
     place.take("d", &[(G0, "a"), (G1, "d")], NO_PARENT, &[]);
     let members = place.store.members().unwrap();
@@ -258,7 +311,7 @@ fn an_answer_that_skips_a_record_is_not_stored() {
     let mut place = place();
     let mut lines = chain(NO_PARENT, G0, &[(0, "a"), (2, "b"), (4, "c")]);
     lines.remove(1);
-    let machine = Machine { id: "original".into(), name: String::new(), point: None };
+    let machine = Machine { id: "original".into(), name: String::new() };
     assert!(place.store.take(&machine, answer(ORIGINAL, NO_PARENT, &lines)).is_err());
     assert!(place.bodies().is_empty());
 }

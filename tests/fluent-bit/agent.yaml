@@ -1,0 +1,40 @@
+# Fluent Bit in every machine, set up so that it loses nothing by itself: the place in the log and all
+# unsent lines are on disk, the other side has to confirm each part, and it never gives up.
+service:
+  flush: 1
+  log_level: info
+  storage.path: /var/lib/fluent-bit/storage
+  storage.sync: full
+  # Left at its default. With `on`, a part that was open when Fluent Bit was killed has a wrong
+  # checksum, and is thrown away at the next start.
+  storage.checksum: off
+  storage.backlog.mem_limit: 50M
+  # The default waits up to 2000 s between two tries, longer than a test runs.
+  scheduler.base: 1
+  scheduler.cap: 5
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: app
+      path: /var/log/app.log
+      read_from_head: true
+      # The default looks for a new file once a minute.
+      refresh_interval: 1
+      db: /var/lib/fluent-bit/tail.db
+      db.sync: full
+      storage.type: filesystem
+
+  filters:
+    - name: record_modifier
+      match: '*'
+      record:
+        - hostname ${HOSTNAME}
+
+  outputs:
+    - name: forward
+      match: '*'
+      host: ${CENTRAL}
+      port: 24224
+      require_ack_response: true
+      retry_limit: no_limits

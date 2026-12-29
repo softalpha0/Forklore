@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:">
+<title>Forklore</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f8f6, #14181a);
+  --sheet: light-dark(#ffffff, #1b2124);
+  --ink: light-dark(#1a2023, #e4e9e7);
+  --soft: light-dark(#5b666a, #98a4a5);
+  --rule: light-dark(#dbe0dd, #2d3639);
+  --pick: light-dark(#e6eeea, #26312f);
+  --own: light-dark(#1f7a5c, #55c39a);
+  --inherited: light-dark(#7b878b, #7f8d90);
+  --rescued: light-dark(#2563b0, #74aef0);
+  --undone: light-dark(#b3372b, #f0867a);
+  --uncertain: light-dark(#946200, #e2b04a);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+a { color: inherit; text-underline-offset: 3px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--rescued); outline-offset: 1px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; padding: 14px 20px 12px; }
+h1 { font-size: 19px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+#sum { color: var(--soft); font-variant-numeric: tabular-nums; }
+#bad { color: var(--undone); font-weight: 600; }
+#recorded { padding: 9px 20px; background: light-dark(#fff3d1, #3a2f12); border-block: 1px solid light-dark(#ead694, #5a4a1e); }
+#recorded b { font-weight: 650; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(270px, 350px) 1fr; border-top: 1px solid var(--rule); }
+nav { overflow: auto; padding: 10px 8px 24px; border-right: 1px solid var(--rule); }
+nav button { display: grid; grid-template-columns: auto 1fr auto; align-items: stretch; width: 100%; padding: 0 10px; border-radius: 6px; min-height: 30px; }
+nav button:hover { background: var(--pick); }
+nav button[aria-current=true] { background: var(--pick); font-weight: 600; }
+nav .name { align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 0; }
+nav .name small { display: block; color: var(--undone); font-weight: 400; font-size: 12px; }
+nav .gone .name { color: var(--soft); }
+nav .count { align-self: center; padding-left: 10px; color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
+.twig { position: relative; width: 18px; }
+.twig.run::before, .twig.tee::before, .twig.end::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; border-left: 1px solid var(--soft); opacity: .6; }
+.twig.end::before { bottom: 50%; }
+.twig.tee::after, .twig.end::after { content: ""; position: absolute; left: 7px; right: 3px; top: 50%; border-top: 1px solid var(--soft); opacity: .6; }
+.twigs { display: flex; }
+section { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sheet); }
+.head { padding: 12px 20px 10px; border-bottom: 1px solid var(--rule); }
+.head h2 { margin: 0 0 2px; font-size: 16px; font-weight: 650; }
+#from { margin: 0; color: var(--soft); overflow-wrap: anywhere; }
+#kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#kinds button { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; min-height: 28px; border: 1px solid var(--rule); border-radius: 5px; font-variant-numeric: tabular-nums; }
+#kinds button::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
+#kinds button[aria-pressed=false] { color: var(--soft); text-decoration: line-through; }
+#kinds button[aria-pressed=false]::before { opacity: .25; }
+#log { flex: 1; overflow: auto; padding: 6px 0 24px; font: 12.5px/1.6 var(--mono); }
+.line { display: grid; grid-template-columns: 13ch minmax(9ch, 16ch) minmax(0, 1fr) auto; gap: 0 14px; padding: 0 20px 0 17px; border-left: 3px solid var(--c); }
+.line:hover { background: var(--pick); }
+.line time, .line .who { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.line .why { color: var(--c); font-family: system-ui, sans-serif; text-align: right; }
+.undone .body { text-decoration: line-through; text-decoration-color: var(--c); }
+.inherited .body { color: var(--soft); }
+.split { display: flex; align-items: center; gap: 12px; margin: 10px 20px; font: 13px system-ui, sans-serif; font-weight: 600; }
+.split::after { content: ""; flex: 1; border-top: 1px dashed var(--soft); }
+.own { --c: var(--own); } .inherited { --c: var(--inherited); } .rescued { --c: var(--rescued); }
+.undone { --c: var(--undone); } .uncertain { --c: var(--uncertain); }
+#more { margin: 10px 20px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 5px; font: 13px system-ui, sans-serif; }
+.none { padding: 20px; color: var(--soft); font: 14px system-ui, sans-serif; }
+@media (max-width: 760px) {
+  body { height: auto; }
+  main { display: block; }
+  nav { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+  #log { overflow: visible; }
+  .line { grid-template-columns: auto 1fr; gap: 0 10px; padding-block: 3px; }
+  .line .body, .line .why { grid-column: 1 / -1; text-align: left; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Forklore</h1>
+  <span id="sum"></span>
+  <span id="bad" role="alert"></span>
+</header>
+<p id="recorded" hidden style="margin:0"></p>
+<main>
+  <nav aria-label="Machines" id="tree"></nav>
+  <section aria-live="off">
+    <div class="head">
+      <h2 id="title"></h2>
+      <p id="from"></p>
+      <div id="kinds" role="group" aria-label="Which lines are shown"></div>
+    </div>
+    <div id="log" tabindex="0" aria-label="Lines"></div>
+  </section>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const KINDS = {
+  own: "Own", inherited: "Inherited", rescued: "Delivered by a copy", undone: "Undone", uncertain: "Uncertain",
+};
+const MOST = 1500;
+const el = (tag, name, text) => {
+  const made = document.createElement(tag);
+  if (name) made.className = name;
+  if (text !== undefined) made.textContent = text;
+  return made;
+};
+const by = (id) => document.getElementById(id);
+const many = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+const hidden = new Set();
+let data = JSON.parse(by("data").textContent);
+let picked = null;
+let shown = MOST;
+
+const nameOf = (at) => (at === null ? "unknown machine" : data.machines[at].name || data.machines[at].id);
+
+// A machine's history: from its last record back, parent by parent.
+function historyOf(at) {
+  if (at === null) return data.records.filter((one) => one.line === null);
+  const found = [];
+  for (let next = data.machines[at].head; next !== null; next = data.records[next].parent) found.push(data.records[next]);
+  return found.reverse();
+}
+
+// The record that stands for a line knows who delivered it first, and whether it is undone.
+const first = (one) => (one.line === null ? one : data.records[one.line]);
+
+function kindOf(one, at) {
+  if (first(one).undone) return "undone";
+  if (one.uncertain.length) return "uncertain";
+  if (first(one).by !== one.author && one.author !== null) return "rescued";
+  return at === null || one.author === at ? "own" : "inherited";
+}
+
+function why(one, at) {
+  const said = [];
+  if (first(one).undone) said.push("undone");
+  if (one.uncertain.length) said.push(`uncertain: ${one.uncertain.join(", ")}`);
+  if (at !== null && one.author !== at) said.push("inherited");
+  if (one.author !== null && first(one).by !== one.author) said.push(`delivered by ${nameOf(first(one).by)}`);
+  return said.join("; ");
+}
+
+function drawTree() {
+  const tree = by("tree");
+  const top = tree.scrollTop;
+  tree.replaceChildren();
+  const item = (at, twigs, name, count) => {
+    const button = el("button");
+    button.setAttribute("aria-current", String(picked === at));
+    const lead = el("span", "twigs");
+    twigs.forEach((twig) => lead.append(el("span", `twig ${twig}`)));
+    button.append(lead, name, el("span", "count", count.toLocaleString("en")));
+    button.onclick = () => { picked = at; shown = MOST; draw(); by("log").scrollTop = 0; };
+    tree.append(button);
+    return button;
+  };
+  item(null, [], el("span", "name", "All machines"), data.records.filter((one) => one.line === null).length);
+  const children = new Map();
+  data.machines.forEach((one, at) => {
+    if (!children.has(one.parent)) children.set(one.parent, []);
+    children.get(one.parent).push(at);
+  });
+  const rescued = {};
+  data.records.forEach((one) => {
+    if (one.line === null && one.author !== null && one.by !== one.author) rescued[one.author] = (rescued[one.author] || 0) + 1;
+  });
+  const order = (a, b) => nameOf(a).localeCompare(nameOf(b), "en", { numeric: true });
+  const walk = (at, twigs, below) => {
+    const machine = data.machines[at];
+    const name = el("span", "name", nameOf(at));
+    name.title = machine.id;
+    const back = data.rollbacks.find((one) => one.machine === at);
+    if (back) name.append(el("small", "", back.next === null ? "rolled back" : `rolled back, goes on as ${nameOf(back.next)}`));
+    else if (!machine.heard) name.append(el("small", "", "never heard from itself"));
+    else if (rescued[at] && rescued[at] === machine.lines) name.append(el("small", "", "all its lines came from a copy"));
+    if (back || !machine.heard) item(at, twigs, name, machine.lines).classList.add("gone");
+    else item(at, twigs, name, machine.lines);
+    const under = (children.get(at) || []).sort(order);
+    under.forEach((child, n) => {
+      const last = n + 1 === under.length;
+      walk(child, [...below, last ? "end" : "tee"], [...below, last ? "" : "run"]);
+    });
+  };
+  (children.get(null) || []).sort(order).forEach((at) => walk(at, [], []));
+  tree.scrollTop = top;
+}
+
+function drawLog() {
+  const machine = picked === null ? null : data.machines[picked];
+  by("title").textContent = machine ? nameOf(picked) : "All machines";
+  const line = [];
+  for (let at = picked; at !== null; at = data.machines[at].parent) line.unshift(nameOf(at));
+  const missed = machine && machine.missed ? " A copy in between was not seen." : "";
+  by("from").textContent = !machine ? "Every line once, in the order it was stored."
+    : line.length > 1 ? `Its line: ${line.join(" → ")}.${missed}` : `${machine.id}. It is not a copy.`;
+
+  const history = historyOf(picked);
+  const counts = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, 0]));
+  history.forEach((one) => counts[kindOf(one, picked)]++);
+  by("kinds").replaceChildren(...Object.entries(KINDS).filter(([kind]) => counts[kind]).map(([kind, label]) => {
+    const button = el("button", kind, `${label} ${counts[kind].toLocaleString("en")}`);
+    button.setAttribute("aria-pressed", String(!hidden.has(kind)));
+    button.onclick = () => { hidden.has(kind) ? hidden.delete(kind) : hidden.add(kind); drawLog(); };
+    return button;
+  }));
+
+  const log = by("log");
+  const top = log.scrollTop;
+  const rows = document.createDocumentFragment();
+  let before = null;
+  let drawn = 0;
+  let left = 0;
+  for (const one of history) {
+    const kind = kindOf(one, picked);
+    if (hidden.has(kind)) continue;
+    if (drawn >= shown) { left++; continue; }
+    if (picked !== null && before !== null && one.author !== before && one.author !== null) {
+      rows.append(el("div", "split", `${nameOf(one.author)} starts here, from a point of ${nameOf(before)}`));
+    }
+    if (one.author !== null) before = one.author;
+    const row = el("div", `line ${kind}`);
+    const time = el("time", "", new Date(one.time).toISOString().slice(11, 23));
+    time.dateTime = new Date(one.time).toISOString();
+    time.title = time.dateTime;
+    row.append(time, el("span", "who", nameOf(one.author)), el("span", "body", one.body), el("span", "why", why(one, picked)));
+    rows.append(row);
+    drawn++;
+  }
+  if (left) {
+    const more = el("button", "", `Show ${many(Math.min(left, MOST), "more line")} of ${left.toLocaleString("en")}`);
+    more.id = "more";
+    more.onclick = () => { shown += MOST; drawLog(); };
+    rows.append(more);
+  }
+  if (!drawn) {
+    const silent = machine && machine.head === null;
+    rows.append(el("p", "none", silent && machine.lines ? "It sent nothing itself. Open one of its copies: they delivered its lines."
+      : history.length ? "Every kind of line is switched off above." : "No lines yet."));
+  }
+  log.replaceChildren(rows);
+  log.scrollTop = top;
+}
+
+function draw() {
+  const lines = data.records.filter((one) => one.line === null).length;
+  by("sum").textContent = `${many(data.machines.length, "machine")}, ${many(lines, "line")}`
+    + (data.wrong ? "" : ", every hash and parent checked");
+  by("bad").textContent = data.wrong ? `forklore check finds ${many(data.wrong, "fault")} in this store` : "";
+  const label = by("recorded");
+  label.hidden = !data.recorded;
+  if (data.recorded) {
+    const link = el("a", "", "Open the run");
+    // A store can come from anyone: nothing but a web address may be opened from here.
+    if (data.recorded.run.startsWith("https://")) link.href = data.recorded.run;
+    link.rel = "noopener";
+    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${data.recorded.about} `, link);
+  }
+  drawTree();
+  drawLog();
+}
+
+draw();
+if (location.protocol.startsWith("http")) {
+  // Served by `forklore page`: the store may still grow.
+  const look = async () => {
+    try {
+      const text = await (await fetch("data")).text();
+      if (text !== by("data").textContent) {
+        by("data").textContent = text;
+        data = JSON.parse(text);
+        draw();
+      }
+    } catch { /* The next try may do better. */ }
+    setTimeout(look, 2000);
+  };
+  setTimeout(look, 2000);
+}
+</script>
+</body>
+</html>

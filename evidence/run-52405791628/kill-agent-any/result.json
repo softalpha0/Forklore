@@ -1,0 +1,21 @@
+{
+  "who": "agent",
+  "where": "any",
+  "seed": 1052569802,
+  "rounds_wanted": 25,
+  "ok": false,
+  "rounds": 25,
+  "rounds_ok": 22,
+  "lines_written": 61744,
+  "lines_stored": 67974,
+  "kept_twice_with_a_mark": 6230,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 10763,
+  "only_in_its_memory": 0,
+  "wrong": [
+    "round 18 (pipe): not finished: vx machine exec --no-terminal mch_217946a5eb6d16b51d2a -- sh -c rm -f /run/held; echo KILL > /run/hold: exit 125: error: the machine cannot do this in the phase it is in\n  phase: paused ",
+    "round 19 (file): not finished: vx machine exec --no-terminal mch_79ad09b583df627f1c32 -- sh -c rm -f /run/held; echo KILL > /run/hold: exit 125: error: the machine cannot do this in the phase it is in\n  phase: paused ",
+    "round 22 (pipe): not finished: vx machine exec --no-terminal mch_bd368f48e736333214ba -- sh -c rm -f /run/held; echo KILL > /run/hold: exit 125: error: the machine cannot do this in the phase it is in\n  phase: paused "
+  ]
+}

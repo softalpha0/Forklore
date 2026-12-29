@@ -1,5 +1,5 @@
-//! A guest service for the tests alone: holds the agent still, or lets it go on, as the file ORDER
-//! says (STOP or CONT), and puts what it did last in DONE. A machine's command cannot do it, as it
+//! A guest service for the tests alone: holds the agent still, lets it go on or kills it, as the file
+//! ORDER says (STOP, CONT or KILL), and puts what it did last in DONE. A machine's command cannot do it, as it
 //! does not see the processes of the guest services.
 
 use std::time::Duration;
@@ -18,26 +18,23 @@ fn agents() -> impl Iterator<Item = libc::pid_t> {
 }
 
 pub fn hold() -> Result<(), Box<dyn std::error::Error>> {
-    let mut done = String::new();
     loop {
         std::thread::sleep(Duration::from_millis(5));
         let order = std::fs::read_to_string(ORDER).unwrap_or_default();
         let signal = match order.trim() {
             "STOP" => libc::SIGSTOP,
             "CONT" => libc::SIGCONT,
+            "KILL" => libc::SIGKILL,
             _ => continue,
         };
-        if order == done {
-            continue;
-        }
         let mut told = 0;
         for pid in agents() {
             // SAFETY: a plain signal to a process found by its command line.
             told += i32::from(unsafe { libc::kill(pid, signal) } == 0);
         }
         if told > 0 {
+            std::fs::remove_file(ORDER)?;
             std::fs::write(DONE, &order)?;
-            done = order;
         }
     }
 }

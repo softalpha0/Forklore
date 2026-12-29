@@ -6,13 +6,15 @@ name: Machines
 
 on:
   push:
-    branches: [main, collector]
+    branches: [main, collector, rollback-and-proof]
     paths:
+      - .github/actions/**
       - .github/workflows/machines.yml
       - Cargo.lock
       - apps/**
       - packages/**
-      - tests/**
+      - tests/machines/**
+      - tests/writer/**
       - gates/scripts/common.py
       - gates/scripts/setup-virtax.sh
       - gates/virtax.version
@@ -33,16 +35,26 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      matrix:
+        # The kill tests need a build of their own, which dies where it is told to.
+        for: [use, kills]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
       - run: rustup target add x86_64-unknown-linux-musl
-      - run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - if: matrix.for == 'use'
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - if: matrix.for == 'kills'
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl -p forklore --features kill-points
+          cd target/x86_64-unknown-linux-musl/release && mv forklore forklore-kill-points
       - uses: actions/upload-artifact@v4
         with:
-          name: built
+          name: built-${{ matrix.for }}
           path: |
             target/x86_64-unknown-linux-musl/release/forklore
+            target/x86_64-unknown-linux-musl/release/forklore-kill-points
             target/x86_64-unknown-linux-musl/release/writer
 
   copies:
@@ -68,6 +80,7 @@ jobs:
           - { when: busy, source: pipe, copies: 5, hooks: "on" }
           - { when: busy, source: file, copies: 5, hooks: "on" }
           - { when: levels, source: pipe, copies: 3, hooks: "off" }
+          - { when: sleep, source: pipe, copies: 2, hooks: "off" }
           - { when: missed, source: pipe, copies: 3, hooks: "off" }
     env:
       WHEN: ${{ matrix.when }}
@@ -76,34 +89,64 @@ jobs:
       HOOKS: ${{ matrix.hooks }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: built
-          path: /home/runner/built
-      - run: chmod +x "$FORKLORE" "$WRITER"
-      - name: Service images
-        run: |
-          mkdir -p "$WORK"
-          tests/machines/services.sh "$WORK/services.toml"
-          echo "SERVICES=$WORK/services.toml" >> "$GITHUB_ENV"
-      - name: Install virtax
-        run: gates/scripts/setup-virtax.sh
-      - name: A place for the store
-        run: |
-          for _ in $(seq 60); do id virtax-forklore-collector && break; sleep 1; done
-          sudo install -d -m 750 -o virtax-forklore-collector -g virtax-forklore-collector "$STORE"
+      - uses: ./.github/actions/cluster
       - name: Copy machines and compare
         run: python3 -B tests/machines/copies.py
-      - name: Logs
-        if: always()
-        run: |
-          mkdir -p "$OUT/setup"
-          cp -r "$WORK/logs" "$OUT/setup" || true
-          sudo journalctl -u virtax-worker --no-pager -o short-iso-precise | tail -5000 | gzip > "$OUT/setup/worker.log.gz" || true
-          sudo find /var/lib/virtax -name log -path '*forklore*' -exec tail -n 100 {} + | tee "$OUT/setup/collector.log" || true
-          sudo cp "$STORE/store.db" "$OUT/" && sudo chmod a+r "$OUT/store.db" || true
-      - uses: actions/upload-artifact@v4
+      - uses: ./.github/actions/save
         if: always()
         with:
           name: ${{ matrix.when }}-${{ matrix.source }}-${{ matrix.copies }}-hooks-${{ matrix.hooks }}
-          path: /home/runner/out
+
+  story:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COPIES: 8
+      HOOKS: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/cluster
+      - name: Copy, roll back and rescue
+        run: python3 -B tests/machines/story.py
+      - uses: ./.github/actions/save
+        if: always()
+        with:
+          name: story
+
+  kills:
+    needs: build
+    name: kill-${{ matrix.who }}-${{ matrix.where }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { who: agent, where: agent-taken }
+          - { who: agent, where: agent-queued }
+          - { who: agent, where: agent-answers }
+          - { who: agent, where: agent-asked }
+          - { who: agent, where: agent-deleted }
+          - { who: agent, where: any }
+          - { who: collector, where: collector-received }
+          - { who: collector, where: collector-storing }
+          - { who: collector, where: collector-stored }
+          - { who: collector, where: collector-confirmed }
+          - { who: collector, where: any }
+          - { who: machine, where: any }
+    env:
+      WHO: ${{ matrix.who }}
+      WHERE: ${{ matrix.where }}
+      ROUNDS: ${{ matrix.who == 'machine' && 100 || 25 }}
+      HOOKS: "off"
+      FORKLORE: /home/runner/built/forklore${{ matrix.where != 'any' && '-kill-points' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/cluster
+      - name: Kill it, again and again
+        run: python3 -B tests/machines/kills.py
+      - uses: ./.github/actions/save
+        if: always()
+        with:
+          name: kill-${{ matrix.who }}-${{ matrix.where }}

@@ -1,0 +1,24 @@
+# The Fluent Bit that every machine sends to, in a machine of its own. It writes one JSON object for each line.
+service:
+  flush: 1
+  log_level: info
+  storage.path: /data/storage
+  storage.sync: full
+  storage.checksum: off
+  scheduler.base: 1
+  scheduler.cap: 5
+
+pipeline:
+  inputs:
+    - name: forward
+      listen: 0.0.0.0
+      port: 24224
+      storage.type: filesystem
+
+  outputs:
+    - name: file
+      match: '*'
+      path: /data
+      file: lines.jsonl
+      format: plain
+      retry_limit: no_limits
