@@ -4,6 +4,7 @@
 #
 #   POOL  how much of the disk virtax gets for machines (16GiB). It wants 20 GiB free beside that
 set -euo pipefail
+trap 'echo "${0##*/} stopped at line $LINENO" >&2' ERR
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$HOME/virtax}
 version=$(tr -d '[:space:]' < "$repo/gates/virtax.version")
@@ -25,7 +26,8 @@ meets() {
     local rest=$((32 - (one < two ? one : two)))
     (($(number "$1") >> rest == $(number "$2") >> rest))
 }
-# What virtax itself put here, in a run before, is left out. The last file has the DNS servers behind 127.0.0.53.
+# What virtax itself put here, in a run before, is left out. The last file has the DNS servers behind 127.0.0.53,
+# and is there only with systemd-resolved: a machine of boxd does without.
 in_use() {
     ip -o -4 addr show | awk '$2 !~ /^(virtax|vx)/ {print $4, "its own address on " $2}'
     ip -4 route show table all | awk '{
@@ -39,7 +41,7 @@ in_use() {
         if (to != "default" && to != "") print to, "a route on " card
         if (via ~ /^[0-9.]+$/) print via, "a gateway on " card
     }'
-    cat /etc/resolv.conf /run/systemd/resolve/resolv.conf 2>/dev/null |
+    { cat /etc/resolv.conf /run/systemd/resolve/resolv.conf 2>/dev/null || true; } |
         awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ {print $2, "a DNS server"}'
 }
 met=$(in_use | sort -u | while read -r what why; do if meets "$machines" "$what"; then echo "  $what, $why"; fi; done)
