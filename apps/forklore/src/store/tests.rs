@@ -293,6 +293,131 @@ fn a_generation_that_two_machines_answer_with_is_nobodys_and_nothing_is_lost() {
     assert_eq!(place.bodies(), ["a", "b"]);
 }
 
+/// A line in pieces, as the agent takes one that is too long.
+fn pieces(parent: Hash, generation: Id, at: u64, bodies: &[&[u8]]) -> Vec<Record> {
+    let (mut parent, mut at, mut records) = (parent, at, Vec::new());
+    for (n, body) in bodies.iter().enumerate() {
+        let last = n + 1 == bodies.len();
+        let mut record = line(parent, generation, at, "");
+        record.body = body.to_vec();
+        record.newline = last;
+        record.origin.end = at + body.len() as u64 + u64::from(last);
+        (parent, at) = (record.hash(), record.origin.end);
+        records.push(record);
+    }
+    records
+}
+
+#[test]
+fn the_pieces_of_a_long_line_are_one_line_also_across_a_copy() {
+    let mut place = place();
+    // The cut falls inside a letter of two bytes.
+    let (first, last) =
+        ([&vec![b'a'; record::LONGEST - 1][..], &[0xc3]].concat(), [&[0xa9][..], b" end"].concat());
+    let mut records = chain(NO_PARENT, G0, &[(0, "before")]);
+    let long = pieces(records[0].hash(), G0, 7, &[&first, &last]);
+    records.extend(long.clone());
+    place.take("original", &[(G0, "original")], NO_PARENT, &records);
+    // The copy was made between the pieces, and read the second one itself.
+    let mut own = pieces(long[0].hash(), G1, 7 + record::LONGEST as u64, &[&last]);
+    own[0].doubt = doubt::MAYBE_OLD;
+    place.take("one", &[(G0, "original"), (G1, "one")], NO_PARENT, &own);
+    place.check();
+
+    let whole = format!("{}é end", "a".repeat(record::LONGEST - 1));
+    let text = |one: &Line| String::from_utf8_lossy(&one.stored.record.body).into_owned();
+    let whose = place.store.whose().unwrap();
+    let undone = Undone::default();
+    let all = join(place.store.all().unwrap(), Some(&whose), &undone);
+    assert_eq!(all.iter().map(text).collect::<Vec<_>>()[..2], ["before".to_owned(), whole.clone()]);
+    // The copy's piece alone: whether it is the same line's end is not proven.
+    assert_eq!(all.len(), 3);
+    let of_one = join(place.store.history("one").unwrap().0, None, &undone);
+    assert_eq!(of_one.iter().map(text).collect::<Vec<_>>(), ["before".to_owned(), whole]);
+    assert_eq!(of_one[1].stored.record.doubt, doubt::MAYBE_OLD);
+}
+
+#[test]
+fn an_index_that_grows_says_what_a_new_one_says() {
+    let mut place = place();
+    let mut index = Index::default();
+    let mut look = |place: &Place| {
+        index.more(&place.store).unwrap();
+        let mut new = Index::default();
+        new.more(&place.store).unwrap();
+        let (members, heads) = (place.store.members().unwrap(), place.store.heads().unwrap());
+        let said = |index: &Index| {
+            let authors = index.authors(&place.store.whose().unwrap(), &members);
+            let undone = index.undone(&place.store.rollbacks().unwrap(), &members, &authors, &heads);
+            let mut views = vec![index.runs(index.every_line(), None, &authors, &members, &undone)];
+            for (at, member) in members.iter().enumerate() {
+                let (history, whole) = index.history(&member.id, &heads[&member.id]);
+                assert!(whole);
+                assert_eq!(history.len(), place.store.history(&member.id).unwrap().0.len());
+                views.push(index.runs(history.into_iter(), Some(at), &authors, &members, &undone));
+            }
+            (views, index.parts.clone(), index.len(), index.repeats, index.missing(&heads))
+        };
+        assert_eq!(said(&index), said(&new));
+        said(&new).0
+    };
+    let shared = chain(NO_PARENT, G0, &[(0, "one"), (4, "two")]);
+    place.take("original", &[(G0, "original")], NO_PARENT, &shared[..1]);
+    look(&place);
+    place.take("copy", &[(G0, "original"), (G1, "copy")], NO_PARENT, &shared);
+    place.take("original", &[(G0, "original")], shared[0].hash(), &shared[1..]);
+    look(&place);
+    let own = chain(shared[1].hash(), G1, &[(8, "three")]);
+    place.take("copy", &[(G0, "original"), (G1, "copy")], NO_PARENT, &own);
+    let later = chain(shared[1].hash(), G0, &[(8, "gone")]);
+    place.take("original", &[(G0, "original")], NO_PARENT, &later);
+    place.store.undo("original", "copy", None).unwrap();
+    let views = look(&place);
+    let kinds = |view: &[index::Run]| view.iter().map(|run| (run.1, run.2)).collect::<Vec<_>>();
+    use index::Kind::{Inherited, Own, Rescued, Undone};
+    // Of machines by their ids: the copy, then the original. The copy sent line two first.
+    assert_eq!(kinds(&views[1]), [(1, Inherited), (1, Rescued), (1, Own)]);
+    assert_eq!(kinds(&views[2]), [(1, Own), (1, Rescued), (1, Undone)]);
+}
+
+/// Writes a store of many lines, for the test of the page in a browser: a machine, and two copies of
+/// it that go on, one of them rolled back. MANY says how many lines, STORE where to.
+#[test]
+#[ignore = "only makes a large store"]
+fn a_large_store() {
+    let many: u64 = std::env::var("MANY").map_or(1_000_000, |many| many.parse().unwrap());
+    let mut store = Store::open(Path::new(&std::env::var("STORE").unwrap())).unwrap();
+    store.db.pragma_update(None, "synchronous", "OFF").unwrap();
+    let mut write = |id: &str, lives: &[(Id, &str)], mut head: Hash, lines: std::ops::Range<u64>| {
+        let generation = lives.last().unwrap().0;
+        for from in lines.clone().step_by(5000) {
+            let texts: Vec<_> = (from..lines.end.min(from + 5000))
+                .map(|n| (n * 100, format!("order {n} paid by card")))
+                .collect();
+            let records = chain(
+                head,
+                generation,
+                &texts.iter().map(|(at, text)| (*at, text.as_str())).collect::<Vec<_>>(),
+            );
+            store.take(&Machine { id: id.into(), name: id.into() }, answer(lives, head, &records)).unwrap();
+            head = records.last().unwrap().hash();
+        }
+        head
+    };
+    let (first, second) = (many / 2, many * 3 / 4);
+    let point = write("shop", &[(G0, "shop")], NO_PARENT, 1..first + 1);
+    write("shop-2", &[(G0, "shop"), (G1, "shop-2")], point, first + 1..second);
+    // One line in nine pieces, with letters of two bytes, one byte off the places of the cuts.
+    let long = format!("x{}", "é".repeat(4 * record::LONGEST));
+    let bodies: Vec<_> = long.as_bytes().chunks(record::LONGEST).collect();
+    let head = write("shop-3", &[(G0, "shop"), (G2, "shop-3")], point, second..many);
+    let machine = Machine { id: "shop-3".into(), name: "shop-3".into() };
+    store
+        .take(&machine, answer(&[(G0, "shop"), (G2, "shop-3")], head, &pieces(head, G2, many * 100, &bodies)))
+        .unwrap();
+    store.undo("shop-2", "shop-3", Some("point")).unwrap();
+}
+
 #[test]
 fn check_finds_what_was_changed_and_what_is_missing() {
     let mut place = place();

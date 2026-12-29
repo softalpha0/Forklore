@@ -15,12 +15,15 @@ NAMES = {
     ("unread", "file"): "Unread, not seen by the agent, file",
     ("backlog", "file"): "Unread, but seen by the agent, file",
     ("rotate", "file"): "Log rotated just before the copy, file",
+    ("moved", "file"): "Log moved into place after the copy, file",
+    ("replaced", "file"): "Log replaced while no agent ran, file",
     ("busy", "pipe"): "App writes on during the copy, pipe",
     ("busy", "file"): "App writes on during the copy, file",
     ("levels", "pipe"): "Copy of a copy of a copy, original removed",
     ("missed", "pipe"): "Copy of a copy of a copy, before any agent ran",
     ("sleep", "pipe"): "Machine sleeps and wakes, then is copied, pipe",
     ("story", "pipe"): "All in one: rescue, copies, two rollbacks",
+    ("disks", "pipe"): "Rollback of a machine with two disks",
     ("full", "pipe"): "Disk nearly full, then room again, pipe",
 }
 PLACES = {

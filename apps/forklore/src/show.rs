@@ -6,7 +6,7 @@ use std::io::{BufWriter, Write};
 use serde_json::json;
 
 use crate::Failure;
-use crate::store::{Member, Rollback, Store, Stored};
+use crate::store::{Line, Member, Rollback, Store, Stored, join};
 
 pub const STORE: &str = "/var/lib/forklore/store.db";
 
@@ -94,11 +94,17 @@ pub fn logs(args: &[String]) -> Result<i32, Failure> {
         }
         _ => return Err("forklore logs MACHINE, or forklore logs --all".into()),
     };
-    let undone = asked.store.undone(&whose, &members)?.lines;
+    let undone = asked.store.undone(&whose, &members)?;
+    let history = if asked.json {
+        // As they are stored, the pieces of a long line too.
+        let line = |stored: Stored| Line { undone: undone.lines.contains_key(&stored.line()), stored };
+        history.into_iter().map(line).collect()
+    } else {
+        join(history, asked.all.then_some(&whose), &undone)
+    };
     let mut out = BufWriter::new(std::io::stdout().lock());
-    for one in &history {
-        let Stored { hash, record, delivered_by, repeat_of } = one;
-        let undone = undone.contains_key(&one.line());
+    for Line { stored: Stored { hash, record, delivered_by, repeat_of }, undone } in &history {
+        let undone = *undone;
         let author = record.written_in().and_then(|generation| whose.get(&generation)).map(String::as_str);
         let doubt = record::doubt::words(record.doubt);
         // Sent by another machine than the one that wrote it: that one had not sent it before.
@@ -165,7 +171,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
     let undone = asked.store.undone(&whose, &members)?;
     let mut counts: HashMap<&str, Count> = HashMap::new();
     let mut unknown = 0;
-    for line in asked.store.all()? {
+    for Line { stored: line, undone: taken_back } in join(asked.store.all()?, Some(&whose), &undone) {
         let author = line.record.written_in().and_then(|generation| whose.get(&generation));
         let Some(author) = author else {
             unknown += 1;
@@ -175,7 +181,7 @@ pub fn tree(args: &[String]) -> Result<i32, Failure> {
         count.lines += 1;
         count.uncertain += u64::from(line.record.doubt != 0);
         count.rescued += u64::from(*author != line.delivered_by);
-        count.undone += u64::from(undone.lines.contains_key(&line.hash));
+        count.undone += u64::from(taken_back);
     }
     let count = |member: &Member| counts.get(member.id.as_str()).copied().unwrap_or_default();
     if asked.json {

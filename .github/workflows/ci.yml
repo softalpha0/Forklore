@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, collector, rollback-and-proof]
+    branches: [main, collector, rollback-and-proof, video-ready, fewer-limits]
   pull_request:
 
 permissions:
@@ -17,3 +17,41 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+
+  # What is released is built with musl, and that is another standard library.
+  test-release-target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo test --workspace --locked --target x86_64-unknown-linux-musl
+
+  # The page with a million lines, served and saved, in a real browser.
+  large-page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      STORE: /tmp/large.db
+      MANY: 1000000
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked -p forklore
+      - run: cargo test --release --locked -p forklore a_large_store -- --ignored
+      - run: npm install --prefix tests/page --no-save --no-package-lock playwright-core@1.56.0
+      - name: Saved as one file
+        run: |
+          target/release/forklore page --store "$STORE" --save /tmp/large.html
+          ls -l /tmp/large.html
+          node tests/page/large.js file:///tmp/large.html "$MANY"
+      - name: Saved, and handed out by a web server
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp >/dev/null 2>&1 &
+          until curl -s -o /dev/null http://127.0.0.1:8000/large.html -r 0-1; do sleep 1; done
+          node tests/page/large.js http://127.0.0.1:8000/large.html "$MANY"
+      - name: Served
+        run: |
+          target/release/forklore page --store "$STORE" &
+          until curl -s -o /dev/null http://127.0.0.1:8080/front; do sleep 1; done
+          node tests/page/large.js http://127.0.0.1:8080/ "$MANY"

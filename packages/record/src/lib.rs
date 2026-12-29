@@ -8,6 +8,10 @@ use sha2::{Digest, Sha256};
 
 pub type Hash = [u8; 32];
 
+/// A line longer than this is taken in pieces, and only the last one has the newline. Always cut at
+/// the same places, so that every copy cuts it alike.
+pub const LONGEST: usize = 16 << 10;
+
 /// The parent of a chain's first record.
 pub const NO_PARENT: Hash = [0; 32];
 

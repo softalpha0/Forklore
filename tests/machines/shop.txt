@@ -1,0 +1,100 @@
+order 1041 placed: 2 items, 138.37 EUR
+order 1041 paid by card
+order 1041 packed, 1.1 kg
+price of item 628 changed to 13.90 EUR
+order 1042 placed: 5 items, 148.10 EUR
+order 1041 shipped to Turin
+payment for order 1042 declined: card expired
+order 1043 placed: 5 items, 52.63 EUR
+order 1043 paid by invoice
+order 1043 packed, 5.5 kg
+order 1043 shipped to Lagos
+order 1044 placed: 5 items, 29.57 EUR
+order 1044 paid by card
+order 1044 packed, 8.1 kg
+order 1045 placed: 2 items, 67.90 EUR
+order 1046 placed: 4 items, 121.55 EUR
+order 1044 shipped to Lagos
+order 1045 paid by card
+order 1047 placed: 4 items, 147.18 EUR
+order 1047 paid by card
+order 1046 paid by bank transfer
+order 1047 packed, 8.7 kg
+order 1045 packed, 1.2 kg
+order 1046 packed, 3.8 kg
+order 1047 shipped to Berlin
+order 1547 not found
+order 1046 shipped to Vienna
+order 1048 placed: 4 items, 122.70 EUR
+order 1049 placed: 1 item, 170.77 EUR
+order 1050 placed: 2 items, 139.38 EUR
+order 1051 placed: 4 items, 100.04 EUR
+order 1050 paid by bank transfer
+order 1050 packed, 6.5 kg
+payment for order 1048 declined: card expired
+order 1052 placed: 2 items, 12.95 EUR
+order 1053 placed: 1 item, 56.73 EUR
+order 1050 shipped to Berlin
+order 1045 shipped to Vienna
+order 1053 paid by bank transfer
+order 1054 placed: 4 items, 140.21 EUR
+order 1053 packed, 7.0 kg
+order 1055 placed: 3 items, 26.22 EUR
+order 1056 placed: 1 item, 128.14 EUR
+order 1057 placed: 4 items, 57.67 EUR
+order 1058 placed: 1 item, 46.79 EUR
+order 1049 paid by card
+order 1052 paid by bank transfer
+order 1049 packed, 2.9 kg
+order 1059 placed: 5 items, 127.53 EUR
+order 1052 packed, 7.7 kg
+order 1049 shipped to Turin
+order 1053 shipped to Lisbon
+order 1052 shipped to Lagos
+order 1060 placed: 2 items, 173.72 EUR
+order 1054 paid by card
+order 1054 packed, 2.6 kg
+order 1061 placed: 4 items, 125.51 EUR
+order 1062 placed: 3 items, 72.45 EUR
+order 1055 paid by card
+order 1063 placed: 2 items, 42.47 EUR
+order 1064 placed: 4 items, 9.62 EUR
+order 1051 paid by card
+order 1065 placed: 4 items, 74.31 EUR
+order 1055 packed, 0.2 kg
+price of item 674 changed to 56.90 EUR
+order 1051 packed, 5.7 kg
+order 1054 shipped to Berlin
+order 1051 shipped to Turin
+order 1066 placed: 4 items, 56.89 EUR
+order 1067 placed: 5 items, 51.92 EUR
+order 1055 shipped to Vienna
+order 1057 paid by invoice
+order 1057 packed, 4.6 kg
+cart 7399 left without an order
+order 1058 paid by bank transfer
+order 1068 placed: 2 items, 28.95 EUR
+order 1059 paid by card
+order 1057 shipped to Vienna
+order 1056 paid by card
+order 1056 packed, 1.1 kg
+order 1058 packed, 6.1 kg
+order 1069 placed: 4 items, 48.43 EUR
+order 1060 paid by invoice
+order 1070 placed: 5 items, 27.61 EUR
+stock of item 719 is low: 4 left
+order 1056 shipped to Turin
+order 1059 packed, 7.1 kg
+order 1061 paid by card
+order 1059 shipped to Berlin
+order 1061 packed, 0.5 kg
+order 1060 packed, 8.3 kg
+order 1060 shipped to Lagos
+order 1071 placed: 4 items, 153.87 EUR
+order 1072 placed: 1 item, 78.69 EUR
+order 1073 placed: 3 items, 55.85 EUR
+order 1074 placed: 1 item, 139.50 EUR
+order 1061 shipped to Turin
+order 1064 paid by bank transfer
+order 1075 placed: 3 items, 39.21 EUR
+order 1064 packed, 8.5 kg

@@ -4,6 +4,8 @@
           unread  the lines are in the pipe or the file, and the agent is held still
           backlog the agent has seen a long file whole, but has not taken all its lines yet
           rotate  the log is renamed, the app writes to a new one, and the copy comes at once
+          moved   the app writes to a file elsewhere, and after the copy that is moved to the log's place
+          replaced the log grows and is replaced while the agent is held, and that is then killed
           full    the machine's disk is nearly full while the app writes, and has room again later
           sleep   the machine hibernates with unsent lines, and wakes
           busy    the app writes on while it is copied
@@ -42,7 +44,9 @@ STAGED = "/var/log/staged.log"
 
 def app(cluster):
     """The original. Its app stops after FIRST lines, unless it is busy."""
-    if WHEN == "backlog":
+    if WHEN == "moved":
+        what = f"/writer {LINES} {PAUSE} /truth {STAGED}"
+    elif WHEN == "backlog":
         what = f"/writer {LINES} {PAUSE} /truth {STAGED} 100"
     else:
         what = writer(SOURCE, LINES, PAUSE)
@@ -81,6 +85,11 @@ try:
         # The agent holds on to the old file for a second, and the copy has to come before that.
         inside(original, f"mv {FILE} {FILE}.1; echo {TURNED} > /until.part; mv /until.part /truth.until; "
                          f"while [ $(wc -l < /truth) -lt {TURNED} ]; do sleep 0.01; done")
+    if WHEN == "replaced":
+        until("the first lines in the store", lambda: len(lines(original)) >= FIRST)
+        agent(original, "STOP")
+        write = "echo {0} > /until.part; mv /until.part /truth.until; while [ $(wc -l < /truth) -lt {0} ]; do sleep 0.01; done"
+        inside(original, f"{write.format(TURNED)}; mv {FILE} {FILE}.1; {write.format(TURNED + 10)}")
     if WHEN == "full":
         # Taken, not written: how long that takes does not depend on the runner's disk.
         inside(original, "fallocate -l $(( $(df -Pm / | awk 'NR==2{print $4}') - 16 ))m /filler; "
@@ -122,6 +131,16 @@ try:
     if WHEN in ("unread", "backlog", "missed"):
         for machine in machines.values():
             agent(machine, "CONT")
+    if WHEN == "replaced":
+        # A held agent has the old file open. The one that is started in its place has not.
+        for machine in machines.values():
+            agent(machine, "KILL")
+        for machine in machines.values():
+            # What the app writes after the new agent's first look is in no doubt.
+            until("the rest of both files in the store", lambda: len(lines(machine)) >= TURNED + 10)
+    if WHEN == "moved":
+        for machine in machines.values():
+            inside(machine, f"mv {STAGED} {FILE}")
     if WHEN in ("unsent", "levels", "sleep"):
         collector("CONT")
     for machine in machines.values():
@@ -165,6 +184,10 @@ try:
         wrong.append(f"only {sum(doubtful.values())} lines were in doubt: the agent was not held in time")
     if WHEN == "rotate" and sum(doubtful[f"line {n}"] for n in range(FIRST + 1, TURNED + 1)) != (TURNED - FIRST) * COPIES:
         wrong.append("the copy came after the agent had let the old file go")
+    expected = {"moved": FIRST * COPIES, "replaced": (TURNED + 10 - FIRST) * COPIES}.get(WHEN)
+    if expected is not None and sum(doubtful.values()) != expected:
+        # The original's own lines are in no doubt, and neither is what a copy writes later.
+        wrong.append(f"{sum(doubtful.values())} lines are in doubt, not {expected}")
     if WHEN == "missed" and missed != COPIES - 1:
         wrong.append(f"{missed} copies say that one before them was missed, not {COPIES - 1}")
     if WHEN == "full" and doubtful:

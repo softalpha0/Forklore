@@ -1,0 +1,22 @@
+{
+  "when": "backlog",
+  "source": "file",
+  "copies": 3,
+  "hooks": "off",
+  "ok": true,
+  "machines": 4,
+  "lines_written": 40400,
+  "lines_stored": 40400,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 100,
+  "proven_repeats_shown_once": 91638,
+  "delivered_by_a_copy": 512,
+  "copies_under_the_nearest_known_one": 0,
+  "records": 132038,
+  "reasons": {
+    "may have been written before the copy": 100
+  },
+  "wrong": []
+}

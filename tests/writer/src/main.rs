@@ -4,6 +4,9 @@
 //!   writer LINES PAUSE_US TRUTH [FILE [PADDING]]
 //!   writer hold                                   see hold.rs
 //!
+//! With TEXTS=PATH in its environment, line N is the Nth line of that file instead of `line N`, and
+//! running out of lines is an error.
+//!
 //! For each line it also puts the generation it wrote it in, and the line's number, in TRUTH. The
 //! real events are the distinct pairs over all machines. It waits while the file TRUTH.wait is there,
 //! and before going past the line that TRUTH.until names. When FILE was renamed to FILE.1 it makes
@@ -18,6 +21,14 @@ use std::time::Duration;
 
 use generation::{Generation, Virtax};
 
+/// What the app writes as its line `n`, which counts from 1.
+fn text(texts: Option<&[String]>, n: u64) -> Option<String> {
+    match texts {
+        None => Some(format!("line {n}")),
+        Some(texts) => texts.get(usize::try_from(n).ok()?.checked_sub(1)?).cloned(),
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|first| first == "hold") {
@@ -29,6 +40,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let padding = match file.get(1) {
         Some(length) => format!(" {}", "x".repeat(length.parse()?)),
         None => String::new(),
+    };
+    let texts = match std::env::var_os("TEXTS") {
+        Some(path) => Some(std::fs::read_to_string(path)?.lines().map(str::to_owned).collect::<Vec<_>>()),
+        None => None,
     };
     let pause = Duration::from_micros(pause.parse()?);
     let (id, readable) = Virtax::open();
@@ -47,6 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => Box::new(std::io::stdout()),
     };
     for n in 1..=lines.parse::<u64>()? {
+        let text = text(texts.as_deref(), n).ok_or(format!("TEXTS has no line {n}"))?;
         while held(n) {
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -58,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         {
             out = Box::new(append(path)?);
         }
-        out.write_all(format!("line {n}{padding}\n").as_bytes())?;
+        out.write_all(format!("{text}{padding}\n").as_bytes())?;
         let after = id();
         writeln!(truth, "{n} {before} {after}")?;
         if !pause.is_zero() {
@@ -67,4 +83,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     writeln!(truth, "done")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text;
+
+    #[test]
+    fn a_line_is_its_number_or_that_line_of_the_file() {
+        let texts = ["order 1 placed".to_owned(), "order 1 paid".to_owned()];
+        assert_eq!(text(None, 7).unwrap(), "line 7");
+        assert_eq!(text(Some(&texts), 1).unwrap(), "order 1 placed");
+        assert_eq!(text(Some(&texts), 2).unwrap(), "order 1 paid");
+        assert_eq!(text(Some(&texts), 3), None);
+    }
 }

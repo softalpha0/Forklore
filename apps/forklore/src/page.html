@@ -68,7 +68,12 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
 .split::after { content: ""; flex: 1; border-top: 1px dashed var(--soft); }
 .own { --c: var(--own); } .inherited { --c: var(--inherited); } .rescued { --c: var(--rescued); }
 .undone { --c: var(--undone); } .uncertain { --c: var(--uncertain); }
-#more { margin: 10px 20px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 5px; font: 13px system-ui, sans-serif; }
+.long .body { max-height: 16em; overflow: auto; }
+#pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#pages[hidden] { display: none; }
+#pages button { padding: 3px 10px; min-height: 28px; border: 1px solid var(--rule); border-radius: 5px; color: var(--ink); }
+#pages button:disabled { color: var(--soft); opacity: .5; cursor: default; }
+#where { margin-left: 6px; }
 .none { padding: 20px; color: var(--soft); font: 14px system-ui, sans-serif; }
 @media (max-width: 760px) {
   body { height: auto; }
@@ -80,7 +85,7 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
 }
 </style>
 </head>
-<body>
+<body data-from="file">
 <header>
   <h1>Forklore</h1>
   <span id="sum"></span>
@@ -94,17 +99,26 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
       <h2 id="title"></h2>
       <p id="from"></p>
       <div id="kinds" role="group" aria-label="Which lines are shown"></div>
+      <div id="pages" role="group" aria-label="Which part of them" hidden>
+        <button id="first">First</button><button id="back">Previous</button><button id="next">Next</button><button id="last">Last</button>
+        <span id="where" role="status"></span>
+      </div>
     </div>
     <div id="log" tabindex="0" aria-label="Lines"></div>
   </section>
 </main>
-<script type="application/json" id="data">/*DATA*/</script>
+<script type="application/json" id="front">/*FRONT*/</script>
 <script>
 "use strict";
-const KINDS = {
-  own: "Own", inherited: "Inherited", rescued: "Delivered by a copy", undone: "Undone", uncertain: "Uncertain",
-};
+// In the order of the numbers the lines come with.
+const KINDS = [
+  ["own", "Own"], ["inherited", "Inherited"], ["rescued", "Delivered by a copy"], ["uncertain", "Uncertain"], ["undone", "Undone"],
+];
+const SHOWN = [0, 1, 2, 4, 3];
+const [OWN, INHERITED, RESCUED, UNCERTAIN, UNDONE] = [0, 1, 2, 3, 4];
+/** So many lines are on the screen at once, and so many parts of the text are kept. */
 const MOST = 1500;
+const KEPT = 40;
 const el = (tag, name, text) => {
   const made = document.createElement(tag);
   if (name) made.className = name;
@@ -112,38 +126,81 @@ const el = (tag, name, text) => {
   return made;
 };
 const by = (id) => document.getElementById(id);
-const many = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+const count = (n) => n.toLocaleString("en");
+const many = (n, word) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
+// A saved file has everything in it, also when a web server hands it out.
+const served = document.body.dataset.from === "forklore";
 const hidden = new Set();
-let data = JSON.parse(by("data").textContent);
+let front = JSON.parse(by("front").textContent);
 let picked = null;
-let shown = MOST;
+let from = 0;
+let view = { of: "", runs: [] };
+const parts = new Map();
 
-const nameOf = (at) => (at === null ? "unknown machine" : data.machines[at].name || data.machines[at].id);
+const nameOf = (at) => (at === null ? "unknown machine" : front.machines[at].name || front.machines[at].id);
 
-// A machine's history: from its last record back, parent by parent.
-function historyOf(at) {
-  if (at === null) return data.records.filter((one) => one.line === null);
-  const found = [];
-  for (let next = data.machines[at].head; next !== null; next = data.records[next].parent) found.push(data.records[next]);
-  return found.reverse();
+/** Served, the server is asked. In a saved file everything stands further down. */
+async function get(path, id) {
+  if (served) {
+    const answer = await fetch(path);
+    if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
+    return answer.json();
+  }
+  if (!by(id) && document.readyState === "loading") {
+    await new Promise((done) => document.addEventListener("DOMContentLoaded", done, { once: true }));
+  }
+  return JSON.parse(by(id).textContent);
 }
 
-// The record that stands for a line knows who delivered it first, and whether it is undone.
-const first = (one) => (one.line === null ? one : data.records[one.line]);
-
-function kindOf(one, at) {
-  if (first(one).undone) return "undone";
-  if (one.uncertain.length) return "uncertain";
-  if (first(one).by !== one.author && one.author !== null) return "rescued";
-  return at === null || one.author === at ? "own" : "inherited";
+async function viewOf(at) {
+  const name = at === null ? "all" : at;
+  const of = `${front.version}/${name}`;
+  if (view.of !== of) view = { of, runs: await get(`view/${of}`, `view-${name}`) };
+  return view.runs;
 }
 
-function why(one, at) {
+/** The part a record is in: the last one that begins no later. */
+function partOf(place) {
+  let [low, high] = [0, front.parts.length];
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (front.parts[middle] <= place) low = middle; else high = middle;
+  }
+  return low;
+}
+
+async function textOf(place) {
+  const part = partOf(place);
+  const at = place - front.parts[part];
+  let rows = parts.get(part);
+  parts.delete(part);
+  // The last part grows.
+  if (!rows || rows.length <= at) rows = await get(`part/${part}`, `part-${part}`);
+  parts.set(part, rows);
+  if (parts.size > KEPT) parts.delete(parts.keys().next().value);
+  return rows[at];
+}
+
+/** A line's text, its time, who sent it and every doubt about it, from all its pieces. */
+async function lineAt(place, pieces) {
+  let [when, text, sender, doubt, [head, tail] = ["", ""]] = await textOf(place);
+  text = head + text;
+  for (const [other, letter] of pieces) {
+    const [, more, , doubts, [, end] = ["", ""]] = await textOf(other);
+    text += letter + more;
+    tail = end;
+    doubt |= doubts;
+  }
+  return { when, text: text + tail, sender: front.senders[sender], doubt, long: pieces.length > 0 };
+}
+
+function why(line, kind, author) {
   const said = [];
-  if (first(one).undone) said.push("undone");
-  if (one.uncertain.length) said.push(`uncertain: ${one.uncertain.join(", ")}`);
-  if (at !== null && one.author !== at) said.push("inherited");
-  if (one.author !== null && first(one).by !== one.author) said.push(`delivered by ${nameOf(first(one).by)}`);
+  if (kind === UNDONE) said.push("undone");
+  const doubts = front.doubts.filter((words, bit) => words && line.doubt & (1 << bit));
+  if (doubts.length) said.push(`uncertain: ${doubts.join(", ")}`);
+  if (picked !== null && author !== picked) said.push("inherited");
+  if (author !== null && line.sender !== author) said.push(`delivered by ${nameOf(line.sender)}`);
   return said.join("; ");
 }
 
@@ -151,37 +208,40 @@ function drawTree() {
   const tree = by("tree");
   const top = tree.scrollTop;
   tree.replaceChildren();
-  const item = (at, twigs, name, count) => {
+  const item = (at, twigs, name, lines) => {
     const button = el("button");
     button.setAttribute("aria-current", String(picked === at));
     const lead = el("span", "twigs");
     twigs.forEach((twig) => lead.append(el("span", `twig ${twig}`)));
-    button.append(lead, name, el("span", "count", count.toLocaleString("en")));
-    button.onclick = () => { picked = at; shown = MOST; draw(); by("log").scrollTop = 0; };
+    button.append(lead, name, el("span", "count", count(lines)));
+    button.onclick = () => {
+      picked = at;
+      from = 0;
+      // They would still lead to places of the machine before.
+      by("pages").hidden = true;
+      drawTree();
+      drawLog(true);
+    };
     tree.append(button);
     return button;
   };
-  item(null, [], el("span", "name", "All machines"), data.records.filter((one) => one.line === null).length);
+  item(null, [], el("span", "name", "All machines"), front.lines);
   const children = new Map();
-  data.machines.forEach((one, at) => {
+  front.machines.forEach((one, at) => {
     if (!children.has(one.parent)) children.set(one.parent, []);
     children.get(one.parent).push(at);
   });
-  const rescued = {};
-  data.records.forEach((one) => {
-    if (one.line === null && one.author !== null && one.by !== one.author) rescued[one.author] = (rescued[one.author] || 0) + 1;
-  });
   const order = (a, b) => nameOf(a).localeCompare(nameOf(b), "en", { numeric: true });
   const walk = (at, twigs, below) => {
-    const machine = data.machines[at];
+    const machine = front.machines[at];
     const name = el("span", "name", nameOf(at));
     name.title = machine.id;
-    const back = data.rollbacks.find((one) => one.machine === at);
-    if (back) name.append(el("small", "", back.next === null ? "rolled back" : `rolled back, goes on as ${nameOf(back.next)}`));
+    const back = front.rollbacks.find(([undone]) => undone === at);
+    if (back) name.append(el("small", "", back[1] === null ? "rolled back" : `rolled back, goes on as ${nameOf(back[1])}`));
     else if (!machine.heard) name.append(el("small", "", "never heard from itself"));
-    else if (rescued[at] && rescued[at] === machine.lines) name.append(el("small", "", "all its lines came from a copy"));
-    if (back || !machine.heard) item(at, twigs, name, machine.lines).classList.add("gone");
-    else item(at, twigs, name, machine.lines);
+    else if (machine.lines && !machine.sent) name.append(el("small", "", "all its lines came from a copy"));
+    const button = item(at, twigs, name, machine.lines);
+    if (back || !machine.heard) button.classList.add("gone");
     const under = (children.get(at) || []).sort(order);
     under.forEach((child, n) => {
       const last = n + 1 === under.length;
@@ -192,90 +252,126 @@ function drawTree() {
   tree.scrollTop = top;
 }
 
-function drawLog() {
-  const machine = picked === null ? null : data.machines[picked];
+function drawHead(counts, total) {
+  const machine = picked === null ? null : front.machines[picked];
   by("title").textContent = machine ? nameOf(picked) : "All machines";
   const line = [];
-  for (let at = picked; at !== null; at = data.machines[at].parent) line.unshift(nameOf(at));
+  for (let at = picked; at !== null; at = front.machines[at].parent) line.unshift(nameOf(at));
   const missed = machine && machine.missed ? " A copy in between was not seen." : "";
   by("from").textContent = !machine ? "Every line once, in the order it was stored."
     : line.length > 1 ? `Its line: ${line.join(" → ")}.${missed}` : `${machine.id}. It is not a copy.`;
-
-  const history = historyOf(picked);
-  const counts = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, 0]));
-  history.forEach((one) => counts[kindOf(one, picked)]++);
-  by("kinds").replaceChildren(...Object.entries(KINDS).filter(([kind]) => counts[kind]).map(([kind, label]) => {
-    const button = el("button", kind, `${label} ${counts[kind].toLocaleString("en")}`);
+  by("kinds").replaceChildren(...SHOWN.filter((kind) => counts[kind]).map((kind) => {
+    const button = el("button", KINDS[kind][0], `${KINDS[kind][1]} ${count(counts[kind])}`);
     button.setAttribute("aria-pressed", String(!hidden.has(kind)));
-    button.onclick = () => { hidden.has(kind) ? hidden.delete(kind) : hidden.add(kind); drawLog(); };
+    button.onclick = () => { hidden.has(kind) ? hidden.delete(kind) : hidden.add(kind); from = 0; drawLog(true); };
     return button;
   }));
-
-  const log = by("log");
-  const top = log.scrollTop;
-  const rows = document.createDocumentFragment();
-  let before = null;
-  let drawn = 0;
-  let left = 0;
-  for (const one of history) {
-    const kind = kindOf(one, picked);
-    if (hidden.has(kind)) continue;
-    if (drawn >= shown) { left++; continue; }
-    if (picked !== null && before !== null && one.author !== before && one.author !== null) {
-      rows.append(el("div", "split", `${nameOf(one.author)} starts here, from a point of ${nameOf(before)}`));
-    }
-    if (one.author !== null) before = one.author;
-    const row = el("div", `line ${kind}`);
-    const time = el("time", "", new Date(one.time).toISOString().slice(11, 23));
-    time.dateTime = new Date(one.time).toISOString();
-    time.title = time.dateTime;
-    row.append(time, el("span", "who", nameOf(one.author)), el("span", "body", one.body), el("span", "why", why(one, picked)));
-    rows.append(row);
-    drawn++;
+  const end = Math.min(from + MOST, total);
+  const last = Math.max(0, Math.ceil(total / MOST) - 1) * MOST;
+  by("pages").hidden = total <= MOST;
+  by("where").textContent = `${count(Math.min(from + 1, total))} to ${count(end)} of ${count(total)}`;
+  for (const [id, to] of [["first", 0], ["back", Math.max(0, from - MOST)], ["next", Math.min(last, from + MOST)], ["last", last]]) {
+    by(id).disabled = to === from;
+    by(id).onclick = () => { from = to; drawLog(true); };
   }
-  if (left) {
-    const more = el("button", "", `Show ${many(Math.min(left, MOST), "more line")} of ${left.toLocaleString("en")}`);
-    more.id = "more";
-    more.onclick = () => { shown += MOST; drawLog(); };
-    rows.append(more);
-  }
-  if (!drawn) {
-    const silent = machine && machine.head === null;
-    rows.append(el("p", "none", silent && machine.lines ? "It sent nothing itself. Open one of its copies: they delivered its lines."
-      : history.length ? "Every kind of line is switched off above." : "No lines yet."));
-  }
-  log.replaceChildren(rows);
-  log.scrollTop = top;
 }
 
-function draw() {
-  const lines = data.records.filter((one) => one.line === null).length;
-  by("sum").textContent = `${many(data.machines.length, "machine")}, ${many(lines, "line")}`
-    + (data.wrong ? "" : ", every hash and parent checked");
-  by("bad").textContent = data.wrong ? `forklore check finds ${many(data.wrong, "fault")} in this store` : "";
+/** The runs on the screen: which records of each, and who wrote the lines before. */
+function onScreen(runs) {
+  const found = [];
+  let [seen, before] = [0, null];
+  for (const [first, lines, kind, author, pieces = []] of runs) {
+    if (hidden.has(kind)) continue;
+    const start = Math.max(from - seen, 0);
+    const end = Math.min(from + MOST - seen, lines);
+    if (start < end) {
+      const goesOn = picked !== null && before !== null && author !== null && author !== before;
+      found.push({ first: first + start, lines: end - start, kind, author, pieces, before: goesOn && start === 0 ? before : null });
+    }
+    if (author !== null) before = author;
+    seen += lines;
+    if (seen >= from + MOST) break;
+  }
+  return found;
+}
+
+let drawing = 0;
+async function drawLog(top) {
+  // Only the last one asked for is drawn.
+  const mine = ++drawing;
+  try {
+    const runs = await viewOf(picked);
+    if (mine !== drawing) return;
+    const counts = KINDS.map(() => 0);
+    runs.forEach(([, lines, kind]) => { counts[kind] += lines; });
+    const total = counts.reduce((sum, lines, kind) => sum + (hidden.has(kind) ? 0 : lines), 0);
+    if (from >= total) from = 0;
+    drawHead(counts, total);
+    const rows = document.createDocumentFragment();
+    for (const run of onScreen(runs)) {
+      if (run.before !== null) {
+        rows.append(el("div", "split", `${nameOf(run.author)} starts here, from a point of ${nameOf(run.before)}`));
+      }
+      for (let n = 0; n < run.lines; n++) {
+        const line = await lineAt(run.first + n, run.pieces);
+        if (mine !== drawing) return;
+        const row = el("div", `line ${KINDS[run.kind][0]}${line.long ? " long" : ""}`);
+        const stamp = new Date(line.when).toISOString();
+        const time = el("time", "", stamp.slice(11, 23));
+        time.dateTime = time.title = stamp;
+        row.append(time, el("span", "who", nameOf(run.author)), el("span", "body", line.text), el("span", "why", why(line, run.kind, run.author)));
+        rows.append(row);
+      }
+    }
+    if (!total) {
+      const machine = picked === null ? null : front.machines[picked];
+      rows.append(el("p", "none", machine && machine.empty && machine.lines ? "It sent nothing itself. Open one of its copies: they delivered its lines."
+        : runs.length ? "Every kind of line is switched off above." : "No lines yet."));
+    }
+    const log = by("log");
+    const at = top ? 0 : log.scrollTop;
+    log.replaceChildren(rows);
+    log.scrollTop = at;
+  } catch (error) {
+    // The store has changed since the page was told of it: the next look brings the new one.
+    if (mine === drawing && !served) by("log").replaceChildren(el("p", "none", `This file is not whole: ${error.message}`));
+    front.version = -1;
+  }
+}
+
+function draw(top) {
+  by("sum").textContent = `${many(front.machines.length, "machine")}, ${many(front.lines, "line")}`
+    + (front.wrong ? "" : ", every hash and parent checked");
+  by("bad").textContent = front.wrong ? `forklore check finds ${many(front.wrong, "fault")} in this store` : "";
   const label = by("recorded");
-  label.hidden = !data.recorded;
-  if (data.recorded) {
+  label.hidden = !front.recorded;
+  if (front.recorded) {
     const link = el("a", "", "Open the run");
+    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${front.recorded.about} `);
     // A store can come from anyone: nothing but a web address may be opened from here.
-    if (data.recorded.run.startsWith("https://")) link.href = data.recorded.run;
-    link.rel = "noopener";
-    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${data.recorded.about} `, link);
+    if (front.recorded.run.startsWith("https://")) {
+      link.href = front.recorded.run;
+      link.rel = "noopener";
+      label.append(link);
+    }
   }
   drawTree();
-  drawLog();
+  drawLog(top);
 }
 
-draw();
-if (location.protocol.startsWith("http")) {
+draw(true);
+if (served) {
   // Served by `forklore page`: the store may still grow.
   const look = async () => {
     try {
-      const text = await (await fetch("data")).text();
-      if (text !== by("data").textContent) {
-        by("data").textContent = text;
-        data = JSON.parse(text);
-        draw();
+      const now = await get("front");
+      if (now.version !== front.version) {
+        // A machine that was not known may have come before the one that is looked at.
+        const id = picked === null ? null : front.machines[picked].id;
+        front = now;
+        const at = front.machines.findIndex((one) => one.id === id);
+        picked = at < 0 ? null : at;
+        draw(false);
       }
     } catch { /* The next try may do better. */ }
     setTimeout(look, 2000);
@@ -283,5 +379,5 @@ if (location.protocol.startsWith("http")) {
   setTimeout(look, 2000);
 }
 </script>
-</body>
+<!--LINES--></body>
 </html>

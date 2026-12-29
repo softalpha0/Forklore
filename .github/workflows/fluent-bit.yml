@@ -5,7 +5,7 @@ name: Fluent Bit
 
 on:
   push:
-    branches: [main, rollback-and-proof]
+    branches: [main, rollback-and-proof, video-ready, fewer-limits]
     paths:
       - .github/workflows/fluent-bit.yml
       - tests/fluent-bit/**

@@ -6,7 +6,14 @@
 
 **Status:** everything below works on real copied, rolled-back and killed machines, on one server.
 
-**[See it on your own computer](#see-it-without-a-server)**, with data recorded from a real run.
+**[Open the demo](https://softalpha0.github.io/Forklore/)**, with data recorded from a real run. It is one page to read, and nothing to install.
+
+## Results in 30 seconds
+
+| On real virtax machines | Fluent Bit | Forklore |
+|---|---|---|
+| 20 copies of a machine with 50 unsent lines | [1,000 repeats](https://github.com/softalpha0/Forklore/actions/runs/52414920555) | [**0 repeats**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
+| Killed while an app writes: agent, collector, power cuts | [Lines lost in 20 of 75 kills](#the-same-cases-with-fluent-bit), all of them power cuts | [**0 lines lost in 375 kills**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
 
 [The problem](#the-problem) · [What it does](#what-it-does) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Fluent Bit](#the-same-cases-with-fluent-bit) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
@@ -42,16 +49,14 @@ ok: 200 records, 200 lines, 0 proven repeats shown once, 0 uncertain
 
 ## See it without a server
 
+Open **[softalpha0.github.io/Forklore](https://softalpha0.github.io/Forklore/)**. Or, without a network:
+
 1. Open [`demo/forklore.html`](demo/forklore.html) on GitHub and press the download button at the top right ("Download raw file").
-2. Open it with a double click. It needs no network.
+2. Open it with a double click.
 
 ![The tree on the left, the lines of web-2 on the right, with the undone ones struck through](demo/page.png)
 
-It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52412406794): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db), for all the commands:
-
-```bash
-cargo run --release -p forklore -- tree --store demo/recorded.db
-```
+It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52418900444): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db). [`demo/README.md`](demo/README.md) has the commands to try on it.
 
 ## How it works
 
@@ -86,7 +91,7 @@ flowchart LR
 
 ## Results
 
-virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. Everything in the next two tables is from [one run](https://github.com/softalpha0/Forklore/actions/runs/52412406794), saved in [`evidence/run-52412406794/`](evidence/run-52412406794/).
+virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. Everything in the next two tables is from [one run](https://github.com/softalpha0/Forklore/actions/runs/52426391012), saved in [`evidence/run-52426391012/`](evidence/run-52426391012/).
 
 ### Copies, rollbacks and a full disk
 
@@ -98,25 +103,29 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Unsent lines, file | 5 | off | 350 | 350 | 0 | 0 | 0 |
 | Unread, not seen by the agent, pipe | 5 | off | 350 | 600 | 0 | 0 | 250 |
 | Unread, not seen by the agent, file | 5 | off | 350 | 600 | 0 | 0 | 250 |
-| Unread, but seen by the agent, file | 3 | off | 40,400 | 40,400 | 0 | 0 | 100 |
+| Unread, but seen by the agent, file | 3 | off | 40,400 | 40,400 | 0 | 0 | 200 |
 | Log rotated just before the copy, file | 5 | off | 300 | 350 | 0 | 0 | 250 |
-| App writes on during the copy, pipe | 5 | off | 99,135 | 99,185 | 0 | 0 | 364 |
-| App writes on during the copy, pipe | 5 | on | 97,670 | 97,710 | 0 | 0 | 241 |
-| App writes on during the copy, file | 5 | off | 99,520 | 99,530 | 0 | 0 | 469 |
-| App writes on during the copy, file | 5 | on | 50,885 | 50,900 | 0 | 0 | 128 |
+| Log moved into place after the copy, file | 5 | off | 350 | 600 | 0 | 0 | 250 |
+| Log replaced while no agent ran, file | 3 | off | 190 | 250 | 0 | 0 | 60 |
+| App writes on during the copy, pipe | 5 | off | 99,540 | 99,575 | 0 | 0 | 254 |
+| App writes on during the copy, pipe | 5 | on | 98,595 | 98,615 | 0 | 0 | 345 |
+| App writes on during the copy, file | 5 | off | 97,400 | 97,415 | 0 | 0 | 664 |
+| App writes on during the copy, file | 5 | on | 45,365 | 45,380 | 0 | 0 | 365 |
 | Copy of a copy of a copy, original removed | 3 | off | 200 | 200 | 0 | 0 | 0 |
 | Copy of a copy of a copy, before any agent ran | 3 | off | 250 | 250 | 0 | 0 | 0 |
 | Machine sleeps and wakes, then is copied, pipe | 2 | off | 200 | 200 | 0 | 0 | 0 |
 | All in one: rescue, copies, two rollbacks | 8 | off | 195 | 205 | 0 | 0 | 10 |
+| Rollback of a machine with two disks | 1 | off | 110 | 110 | 0 | 0 | 0 |
 | Disk nearly full, then room again, pipe | 0 | off | 20,000 | 20,000 | 0 | 0 | 0 |
 
 - "Lines stored" is higher than "Lines written" where a line was kept twice. Each time, the lines that nothing proves are marked `uncertain`.
-- The cases where the app writes on kept 10 to 50 lines twice, marked. In all earlier full runs it was 0 to 290.
+- The cases where the app writes on kept 15 to 35 lines twice, marked. In all earlier full runs it was 0 to 290.
 - In the two "not seen" cases the agent was held still, so nothing proved that the 50 waiting lines were the same in each copy. All 5 × 50 were kept and marked. The same goes for the 10 lines in the new file of the "rotated" case, which every copy has.
-- In the "seen" case 98,721 repeats were proved and shown once.
+- The same goes for the lines of the "moved" and "replaced" cases that were in the new file before the agent first saw it. In "replaced" the rest of the old file was found and read too.
+- In the "seen" case 91,638 repeats were proved and shown once.
 - In the full-disk case the app had to wait after 6,695 lines, with 16 MiB free. It went on once there was room, and no line was lost.
 - In the case "before any agent ran", one machine was copied before its agent could note its id. `tree` says so instead of naming a wrong parent.
-- "All in one" is the run behind [the demo](#see-it-without-a-server). It has two rollbacks, one by `forklore rollback` and one by hand. Exactly the 15 and 5 lines written after the point were marked `undone`.
+- "All in one" is the case behind [the demo](#see-it-without-a-server). It has two rollbacks, one by `forklore rollback` and one by hand. Exactly the 15 and 5 lines written after the point were marked `undone`.
 
 ### Kills
 
@@ -133,12 +142,12 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Collector, while lines are stored | 25 | 50,000 | 50,000 | 0 | 0 | 0 |
 | Collector, before it confirms | 25 | 50,000 | 50,000 | 0 | 0 | 0 |
 | Collector, after it confirmed | 25 | 50,000 | 50,000 | 0 | 0 | 0 |
-| Agent, at any time | 25 | 71,214 | 79,684 | 0 | 0 | 13,641 |
-| Collector, at any time | 25 | 78,121 | 78,227 | 0 | 0 | 887 |
-| Machine, power cut at any time | 100 | 96,642 | 96,642 | 0 | 0 | 0 |
+| Agent, at any time | 25 | 79,183 | 85,265 | 0 | 0 | 15,836 |
+| Collector, at any time | 25 | 79,780 | 79,914 | 0 | 0 | 1,215 |
+| Machine, power cut at any time | 100 | 95,621 | 95,621 | 0 | 0 | 0 |
 
 - In the nine "before" and "after" rows, the program dies at that exact place in its code.
-- In the two other rows with the agent and the collector, the machine is also copied, before or after the kill. While the agent is down nothing can prove a waiting line, so 8,470 lines were kept twice there, marked.
+- In the two other rows with the agent and the collector, the machine is also copied, before or after the kill. While the agent is down nothing can prove a waiting line, so 6,082 lines were kept twice there, marked.
 - After a power cut, "lost" means: in the log on the machine's disk, and not in the store. What was only in the machine's memory is gone, and no tool can bring it back.
 
 ### The same cases with Fluent Bit
@@ -151,59 +160,23 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Unsent lines | 20 copies | 0 | 1,000 | 0 | 0 | 0 |
 | Unread lines | 5 copies | 0 | 250 | 0 | 0 | 250 |
 | Log rotated just before the copy | 5 copies | 0 | 50 | 0 | 0 | 50 |
-| App writes on during the copy | 5 copies | 0 | 3,590 | 0 | 0 | 10 |
+| App writes on during the copy | 5 copies | 0 | 3,590 | 0 | 0 | 15 |
 | Copy of a copy of a copy, original removed | 3 copies | 0 | 100 | 0 | 0 | 0 |
-| Agent, at any time | 25 kills | 0 | 0 | 0 | 0 | 8,470 |
+| Agent, at any time | 25 kills | 0 | 0 | 0 | 0 | 6,082 |
 | Machine, power cut at any time | 25 kills | 30,723 | 0 | 0 | 0 | 0 |
-| Collector, at any time | 25 kills | 0 | 0 | 0 | 0 | 106 |
+| Collector, at any time | 25 kills | 0 | 0 | 0 | 0 | 134 |
 
 - **Where it does well:** without copies it lost and repeated nothing when it or the central one was killed, 25 times each. No copy made it lose a line.
-- **A power cut:** in 20 of 25 rounds the part it was writing was damaged on the disk. It says `format check failed` and never sends it, and its saved place in the log is already past those lines. The app writes for less than a second here, so that one part holds nearly all of its lines. In normal use it would be about the last second of them. They are still in the machine's own log. What never reached the disk is not counted, and the same goes for Forklore, whose power was cut 100 times.
-- **The app writes on:** its last lines came 944 s after the app had ended, as a copy first has to give up on the original's connection. That took 942 to 948 s in three runs of four, and 1 s in the other. The four runs repeated 2,180, 3,685, 20,415 and 3,590 lines.
+- **A power cut:** in 20 of 25 rounds the part it was writing was damaged on the disk. It says `format check failed` and never sends it, and its saved place in the log is already past those lines. The app writes for less than a second here, so that one part holds nearly all of its lines. In normal use it would be about the last second of them. They are still in the machine's own log. In two more runs it was 18 and 17 rounds. In the other 5 rounds of this one no line had reached the disk yet when the power was cut, so nothing could be lost. What never reached the disk is not counted, and the same goes for Forklore, whose power was cut 100 times.
+- **The app writes on:** its last lines came 944 s after the app had ended, as a copy first has to give up on the original's connection. That took 942 to 948 s in three runs, which repeated 2,180 to 3,685 lines. In three others it took 1 s at most, and 20,375 to 20,520 lines were repeated.
 - After a copy, every copy sends the lines that were waiting once more, and nothing tells them apart from new ones. That is what Forklore is for.
 - Forklore keeps lines twice too, where it cannot prove that they are the same. The difference is the mark.
 - Fluent Bit's lines do not say which machine they are from, so they are counted by their text. A lost and a repeated line of the same text cancel out, which is to its advantage.
 - Forklore's rows for its agent and collector are harder than Fluent Bit's: there the machine was also copied.
 
-### Failed runs
+### More
 
-Every failed run is saved too:
-
-| Run | Failed | Why |
-|---|---|---|
-| [52396374484](https://github.com/softalpha0/Forklore/actions/runs/52396374484) | 2 of 12 jobs | The test could not find the agent's process to hold it still |
-| [52401512630](https://github.com/softalpha0/Forklore/actions/runs/52401512630) | 1 of 15 jobs, twice | The test app wrote its last 100 lines to a file that was not followed |
-| [52403210311](https://github.com/softalpha0/Forklore/actions/runs/52403210311) | 2 of 15 jobs | `tree` showed a copy of a copy under the wrong machine: a fault in Forklore, fixed since. And the test had too little time to fill a disk |
-| [52405791628](https://github.com/softalpha0/Forklore/actions/runs/52405791628) | 2 of 30 jobs | `forklore undone` could not find the new machine, as virtax forgets the point: a fault in Forklore, fixed since. And 3 kills came while the machine was held still for its copy |
-| [52409621476](https://github.com/softalpha0/Forklore/actions/runs/52409621476) | 1 of 31 jobs | After 2 of 25 power cuts the test looked for the machine's report too late. Nothing was lost in the other 23 |
-| [52405791868](https://github.com/softalpha0/Forklore/actions/runs/52405791868), [52407321263](https://github.com/softalpha0/Forklore/actions/runs/52407321263) | All Fluent Bit cases | virtax did not get a sign-in for the registry with its image |
-| [52407732732](https://github.com/softalpha0/Forklore/actions/runs/52407732732) | All Fluent Bit cases | 8 of 9 were green, but all were wrong: no machine could reach the central one. Now each case first has 50 of 50 lines arrive |
-| [52408588332](https://github.com/softalpha0/Forklore/actions/runs/52408588332) | 3 Fluent Bit cases | Green, but unfair to it: we had turned its checksums on, and it threw away parts after a kill. And we did not wait for its last lines |
-| [52409468074](https://github.com/softalpha0/Forklore/actions/runs/52409468074), [52410816500](https://github.com/softalpha0/Forklore/actions/runs/52410816500), [52413118828](https://github.com/softalpha0/Forklore/actions/runs/52413118828) | Fluent Bit kill cases, cancelled | The first still had the checksums on. In all three the test waited too long for a part that is never sent |
-
-### The feasibility checks
-
-virtax 0.1.25 on GitHub's `ubuntu-24.04` runners, 28 December 2026. Every saved run, including the failed ones, is in [`evidence/`](evidence/).
-
-| Check | Result |
-|---|---|
-| 1. A simple log sender repeats lines after a copy | Yes. 50 unsent lines arrived 1,050 times from an original and 20 copies |
-| 2. A copy's first new records have fresh random numbers | Not reliably. See below |
-| 3. A guest and a host service run, and data is pulled by machine id | Yes. 27 of 27 checks in each run that reached the test |
-
-Check 2 with hooks off, runs 2 to 5:
-
-| Processors | Copies | First new record repeats the original's nonce | Longest time until the last repeat |
-|---|---|---|---|
-| 1 | 750 | 3 | 1.2 ms |
-| 2 | 750 | 592 | 87.6 ms |
-
-- Two copies once wrote 2 records each with the same nonce and the same two clock readings, to the nanosecond. Only the parent in the hash told those records apart. No record written after a copy had the same full hash as another machine's.
-- So check 2 failed as it was written. virtax's generation id was different in all 1,500 copies, and it is part of every record now. The raw records behind the two pairs are in [`evidence/run-52394409322/keep/`](evidence/run-52394409322/keep/round-05-raw.csv).
-
-Runs: [1](https://github.com/softalpha0/Forklore/actions/runs/52386553354), [2](https://github.com/softalpha0/Forklore/actions/runs/52387936600), [3](https://github.com/softalpha0/Forklore/actions/runs/52389076267), [4](https://github.com/softalpha0/Forklore/actions/runs/52390550674), [5](https://github.com/softalpha0/Forklore/actions/runs/52391649736), and [the check of the full hash](https://github.com/softalpha0/Forklore/actions/runs/52392682769). Runs 1 to 4 each have failed jobs. Most were image downloads; one in run 1 was a mistake in the test script.
-
-To total the saved runs: `python3 -B gates/scripts/report.py 52387936600 52389076267 52390550674 52391649736`
+The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the feasibility checks](docs/RESULTS.md#the-feasibility-checks) from before anything was built are in [`docs/RESULTS.md`](docs/RESULTS.md).
 
 ## Run it on your own server
 
@@ -260,8 +233,8 @@ Then, on the host, as root:
 | `forklore tree` | Shows which machine was copied from which |
 | `forklore logs MACHINE` | Shows a machine's whole history. `--all` shows every line of every machine |
 | `forklore check` | Checks every hash and every parent in the store |
-| `forklore page` | Shows the same as a web page on `127.0.0.1:8080`, to this computer only. `--save FILE` makes one file of it that opens anywhere |
-| `forklore rollback MACHINE POINT` | Stops the machine and starts a new one from its point. What it wrote since then is marked `undone` |
+| `forklore page` | Shows the same as a web page on `127.0.0.1:8080`, to this computer only. It shows 1,500 lines at a time. `--save FILE` makes one file of it that opens anywhere |
+| `forklore rollback MACHINE POINT` | Stops the machine and starts a new one from its point, with all its disks as they were then. What it wrote since then is marked `undone` |
 | `forklore undone OLD --by NEW` | Only marks, for a rollback you made yourself: NEW goes on in the place of OLD. `--not` takes the mark back |
 
 `tree`, `logs` and `check` take `--json`. `rollback` runs virtax's own `vx`, so it needs `VIRTAX_API` and `VIRTAX_API_KEY` (`sudo -E`), and `--vx PATH` where `vx` is not on root's path.
@@ -274,29 +247,19 @@ To virtax a rollback and a copy are the same thing: a machine started from a poi
 cargo test --workspace
 ```
 
-The [Machines](.github/workflows/machines.yml) workflow installs virtax on GitHub's own runners and copies real machines. No key or account is needed.
+The [Machines](.github/workflows/machines.yml) workflow installs virtax on GitHub's own runners and copies real machines. No key or account is needed. The [CI](.github/workflows/ci.yml) workflow also opens the page of a store with a million lines in Chrome.
 
 The case from the feasibility checks where two copies wrote records with the same nonce and clocks has a test of its own: [same parent, nonce, clocks and text, and only the id differs](apps/forklore/src/store/tests.rs). Both records must be kept.
 
 ## Known limits
 
-- **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 on x86-64.** Only [one file](packages/generation/src/lib.rs) knows the place, and it checks virtax's marker at every reading. Where the marker is not found, lines are still kept, and all marked `uncertain`.
-- A few lines written around the moment of a copy are marked `uncertain`, new ones among them.
-- Lines that were in a file before the agent first looked at it are marked `uncertain`.
-- The proof relies on log files that only grow, or are emptied or replaced whole. A file rewritten in place is not supported.
-- If a file is emptied and grows past its old size between two looks (10 ms), or is replaced while no agent runs, lines can be missed.
-- What is still in the app's own buffer is not covered. Neither are lines that no surviving machine holds.
-- A log file that was written elsewhere and then moved into place after a copy is taken as new. If it was written before the copy, each copy keeps its lines without a mark.
-- A machine that is copied in the first moments after it was started, before its agent could note its id, is not known to its copies. `tree` then shows them under the nearest machine that is known, with `a copy in between was not seen`. No line is lost by that.
-- A line longer than 16 KiB is kept in pieces.
-- **A full disk.** Lines wait on the machine's disk until the collector has them. The agent stops taking lines while less than 64 MiB of the disk is free (a tenth of it, on a disk under 640 MiB). Nothing is dropped: lines wait in the log file, or in the pipe. A pipe holds about 64 KiB, so an app that logs through one then waits too, until there is room.
-- The collector reads at most 4 MiB of one answer. An agent sends about 1 MiB at a time. A larger answer is refused whole, and nothing of it is stored.
-- Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
-- `forklore rollback` takes on machines with one disk. The new machine has a new id and a new address. The old one stays, stopped, with its disk.
-- A line that the agent had not read yet at the point is in both machines after a rollback: `undone` in the old one, `uncertain` in the new one.
-- The web page reads the whole store at once. It is made for looking at tests and small clusters, not at millions of lines.
-- We tested on one server only. Moving a running machine between servers is not tested.
-- If the server itself restarts suddenly, lines not yet saved to disk are lost.
+The five that matter most. [All of them](docs/LIMITS.md) are in `docs/LIMITS.md`.
+
+1. **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 on x86-64.** Where virtax's marker is not found there, lines are still kept, and all marked `uncertain`.
+2. A few lines written around the moment of a copy are marked `uncertain`, new ones among them.
+3. The proof relies on log files that only grow, or are emptied or replaced whole. A file rewritten in place is not supported, and what is still in the app's own buffer is not covered.
+4. Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
+5. We tested on one server only. If the server itself restarts suddenly, lines not yet saved to disk are lost.
 
 ## Layout
 
@@ -306,9 +269,11 @@ The case from the feasibility checks where two copies wrote records with the sam
 | `packages/generation` | Reads the generation id |
 | `packages/record` | The record, its hash, and what proves two lines are one |
 | `tests/machines`, `tests/writer` | The tests on real machines, and their app |
+| `tests/page` | The test of the page with a million lines, in a real browser |
 | `tests/fluent-bit` | Fluent Bit's config, and its test |
 | `gates` | The feasibility checks, as they were run |
-| `demo` | The store of a real run, and the page made of it |
+| `demo` | The store of a real run, the page made of it, and commands to try |
+| `docs` | Known limits, failed runs, and the feasibility checks |
 | `evidence` | Every saved run, failures too |
 
 ## Credits

@@ -1,6 +1,8 @@
 """One long story on real machines, with every hook off. It tests rescue, copies of copies, rollbacks and
 lines in doubt in one store, and saves that store: the page in demo/ is made of it.
 
+The app writes the lines of shop.txt. Every line that is stored is compared in full with that file.
+
   shop            writes 50 lines that it cannot send, is copied, and is removed
   web-1 to web-N  its copies: one of them delivers the 50 lines
   web-1-a         a copy of web-1
@@ -13,6 +15,7 @@ import base64
 import collections
 import gzip
 import os
+import pathlib
 import sqlite3
 import subprocess
 import textwrap
@@ -27,6 +30,11 @@ COPIES = int(os.environ["COPIES"])
 VX = ["--vx", str(WORK / "bin/vx")]
 KEYS = {key: ENV[key] for key in ("VIRTAX_API", "VIRTAX_API_KEY")}
 RUN = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+
+SHOP = pathlib.Path(__file__).with_name("shop.txt")
+#: Each text once: a line that is lost or repeated cannot hide behind another one.
+TEXTS = SHOP.read_text().splitlines()
+assert len(set(TEXTS)) == len(TEXTS)
 
 result = {"when": "story", "source": "pipe", "hooks": "off", "copies": COPIES, "ok": False}
 wrong, events = [], set()
@@ -54,12 +62,13 @@ def undone(machine):
 
 def removed(machine):
     """Remembers what it wrote before it is gone."""
-    events.update(events_of({"": machine}))
+    events.update(events_of({"": machine}, TEXTS))
 
 
 try:
     cluster = Cluster()
-    shop = start(cluster, "shop", writer("pipe", 1000, 0), [])
+    shop = start(cluster, "shop", f"TEXTS=/shop.txt {writer('pipe', len(TEXTS), 0)}", [])
+    run("machine", "fs", "write", shop, "/shop.txt", "--input", str(SHOP))
     collector("STOP")
     inside(shop, "echo 50 > /truth.until; touch /start")
     until("the first lines", lambda: written(shop) >= 50)
@@ -143,13 +152,13 @@ try:
     expect("machines under the wrong one:", [name for name, of in wanted.items() if parents.get(name) != of], [])
     alive = {name: machine for name, machine in web.items() if machine not in (two, four)}
     alive |= {"web-1-a": child, "web-2-back": back, "web-3-a": doubting, "web-4-back": again}
-    events |= events_of(alive)
+    events |= events_of(alive, TEXTS)
     kept = lines("--all")
     counts, faults, _ = compare(events, kept)
     wrong += faults
     for name, machine in alive.items():
         history = [one["body"] for one in lines(machine)]
-        if history != [f"line {n}" for n in range(1, len(history) + 1)]:
+        if history != TEXTS[: len(history)]:
             wrong.append(f"{name}'s history has gaps or repeats: {collections.Counter(history).most_common(3)}")
     sound = checked()
     wrong += sound["wrong"][:10]

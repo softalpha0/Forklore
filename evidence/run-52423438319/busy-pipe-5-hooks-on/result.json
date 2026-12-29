@@ -1,0 +1,22 @@
+{
+  "when": "busy",
+  "source": "pipe",
+  "copies": 5,
+  "hooks": "on",
+  "ok": true,
+  "machines": 6,
+  "lines_written": 98525,
+  "lines_stored": 98585,
+  "kept_twice_with_a_mark": 60,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 266,
+  "proven_repeats_shown_once": 0,
+  "delivered_by_a_copy": 0,
+  "copies_under_the_nearest_known_one": 0,
+  "records": 98585,
+  "reasons": {
+    "may have been written before the copy": 266
+  },
+  "wrong": []
+}

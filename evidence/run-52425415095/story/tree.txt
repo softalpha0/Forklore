@@ -1,0 +1,13 @@
+mch_f153752e7aff64a25760  shop  50 lines, 50 delivered by a copy
+├─ mch_0b210abc61e95b1dd63d  web-2  25 lines, 15 undone  (rolled back to pnt_97c996b49d916df6d31d, goes on as mch_7c9f06fe25d8ff5db826)
+│  └─ mch_7c9f06fe25d8ff5db826  web-2-back  12 lines
+├─ mch_2104b8a6b7ab5d81a277  web-5  10 lines
+├─ mch_217c273ab25e2abd3f2d  web-4  15 lines, 5 undone  (rolled back, goes on as mch_cf01916b96d6e75c1c94)
+│  └─ mch_cf01916b96d6e75c1c94  web-4-back  8 lines
+├─ mch_7c4ba4ce1a51157c3712  web-3  20 lines
+│  └─ mch_5971300e3fb3a87f46ad  web-3-a  10 lines, 10 uncertain
+├─ mch_bd1e235e37792d033c22  web-7  10 lines
+├─ mch_d0bfb284867dfbfda203  web-6  10 lines
+├─ mch_e2248f3b02f38518b7e4  web-8  10 lines
+└─ mch_f42b9215085f751d4e5d  web-1  15 lines
+   └─ mch_8d4297b19d1506815858  web-1-a  10 lines

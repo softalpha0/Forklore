@@ -6,7 +6,7 @@ name: Machines
 
 on:
   push:
-    branches: [main, collector, rollback-and-proof]
+    branches: [main, collector, rollback-and-proof, video-ready, fewer-limits]
     paths:
       - .github/actions/**
       - .github/workflows/machines.yml
@@ -74,6 +74,8 @@ jobs:
           - { when: unread, source: file, copies: 5, hooks: "off" }
           - { when: backlog, source: file, copies: 3, hooks: "off" }
           - { when: rotate, source: file, copies: 5, hooks: "off" }
+          - { when: moved, source: file, copies: 5, hooks: "off" }
+          - { when: replaced, source: file, copies: 3, hooks: "off" }
           - { when: full, source: pipe, copies: 0, hooks: "off" }
           - { when: busy, source: pipe, copies: 5, hooks: "off" }
           - { when: busy, source: file, copies: 5, hooks: "off" }
@@ -113,6 +115,22 @@ jobs:
         if: always()
         with:
           name: story
+
+  disks:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      HOOKS: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/cluster
+      - name: Roll back two disks
+        run: python3 -B tests/machines/disks.py
+      - uses: ./.github/actions/save
+        if: always()
+        with:
+          name: disks
 
   kills:
     needs: build

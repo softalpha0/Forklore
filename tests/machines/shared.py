@@ -4,6 +4,7 @@ import collections
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -29,8 +30,8 @@ def forklore(*words, good=(0,), env=None):
 def lines(*words):
     found = [json.loads(line) for line in forklore("logs", *words, "--json").splitlines()]
     for one in found:
-        # Some lines are padded: the first two words say which line it is.
-        one["body"] = " ".join(one["body"].split(" ")[:2])
+        # Some lines are padded. Nothing else is taken off, so every other byte has to be right.
+        one["body"] = re.sub(r"^(line \d+) x+$", r"\1", one["body"])
     return found
 
 
@@ -66,7 +67,7 @@ def writer(source, count, pause):
     return f"/writer {count} {pause} /truth {FILE}"
 
 
-def start(cluster, name, what, files, before=""):
+def start(cluster, name, what, files, more=()):
     """A machine whose app runs once, after /start is there. Answers once its agent was heard."""
     config = json.dumps({"collector": HOST, "files": files})
     script = (
@@ -76,7 +77,7 @@ def start(cluster, name, what, files, before=""):
     made = ask(
         "machine", "create", cluster.disk(cluster.image), "--name", name, "--memory", "256M",
         "--net", f"eth0={cluster.network}", "--service", "forklore", "--service", "hold",
-        "--config", f"forklore={config}", "--command", "/bin/sh", "--command", "-c", "--command", script, "--wait",
+        "--config", f"forklore={config}", "--command", "/bin/sh", "--command", "-c", "--command", script, *more, "--wait",
     )["id"]
     run("machine", "fs", "write", made, "/writer", "--input", os.environ["WRITER"], "--mode", "755")
     until("the agent", lambda: inside(made, "test -S /run/forklore.sock && echo yes"))
@@ -84,13 +85,15 @@ def start(cluster, name, what, files, before=""):
     return made
 
 
-def events_of(machines):
+def events_of(machines, texts=None):
     """What really happened: the distinct lines over all machines, each with the generation it was
-    written in, or with two when the machine was copied while it was written."""
+    written in, or with two when the machine was copied while it was written. `texts` are the app's
+    lines in order, when they are not `line N`."""
     events = set()
     for machine in machines.values():
         for number, *generations in (line for line in truth(machine) if line != ["done"]):
-            events.add((f"line {number}", tuple(sorted(set(generations)))))
+            body = texts[int(number) - 1] if texts else f"line {number}"
+            events.add((body, tuple(sorted(set(generations)))))
     return events
 
 

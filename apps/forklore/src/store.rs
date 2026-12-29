@@ -9,12 +9,16 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use prost::Message;
-use record::{Hash, Id, NO_PARENT, Origin, Record};
+use record::{Hash, Id, LONGEST, NO_PARENT, Origin, Record};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, Transaction, params};
 
 use crate::Failure;
 use crate::proto::forklore::{self as proto, PullAnswer};
 use crate::wire;
+
+pub mod index;
+
+use index::Index;
 
 pub struct Store {
     db: Connection,
@@ -242,11 +246,26 @@ impl Store {
         self.records("WHERE repeat_of IS NULL ORDER BY n", [])
     }
 
-    /// Every record in the order it came, repeats too, and each machine's last one.
-    pub fn everything(&self) -> Result<(Vec<Stored>, HashMap<String, Hash>), Failure> {
+    /// The records from this one on, so many.
+    pub fn part(&self, from: i64, many: usize) -> Result<Vec<Stored>, Failure> {
+        self.records("WHERE n >= ? ORDER BY n LIMIT ?", params![from, i64::try_from(many)?])
+    }
+
+    /// Each machine's last record.
+    pub fn heads(&self) -> Result<HashMap<String, Hash>, Failure> {
         let mut asked = self.db.prepare("SELECT id, head FROM machines")?;
         let heads = asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        Ok((self.records("ORDER BY n", [])?, heads.collect::<Result<_, _>>()?))
+        Ok(heads.collect::<Result<_, _>>()?)
+    }
+
+    /// While this is held, all that is read is of one moment, whatever the collector stores meanwhile.
+    pub fn still(&self) -> Result<Transaction<'_>, Failure> {
+        Ok(self.db.unchecked_transaction()?)
+    }
+
+    /// Another number each time that something was stored.
+    pub fn version(&self) -> Result<i64, Failure> {
+        Ok(self.db.query_row("PRAGMA data_version", [], |row| row.get(0))?)
     }
 
     /// For a store saved from a test run: the run's address, and what it shows.
@@ -368,89 +387,89 @@ impl Store {
         Ok(members.into_values().collect())
     }
 
-    /// Which lines are undone. A machine that went on from the point has all that was recorded before
-    /// it, so what the undone machine wrote and that one does not have came after the point.
-    pub fn undone(&self, whose: &HashMap<Id, String>, members: &[Member]) -> Result<Undone, Failure> {
+    pub fn rollbacks(&self) -> Result<Vec<Rollback>, Failure> {
         let mut asked = self.db.prepare("SELECT machine, successor, point FROM undone ORDER BY at")?;
         let rows = asked.query_map([], |row| {
             Ok(Rollback { machine: row.get(0)?, successor: row.get(1)?, point: row.get(2)? })
         })?;
-        let mut undone = Undone { rollbacks: rows.collect::<Result<_, _>>()?, ..Undone::default() };
-        let mut authors: HashMap<&str, Vec<Hash>> = HashMap::new();
-        let all = if undone.rollbacks.is_empty() { Vec::new() } else { self.all()? };
-        for one in &all {
-            if let Some(author) = one.record.written_in().and_then(|generation| whose.get(&generation)) {
-                authors.entry(author).or_default().push(one.hash);
-            }
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Which lines are undone.
+    pub fn undone(&self, whose: &HashMap<Id, String>, members: &[Member]) -> Result<Undone, Failure> {
+        let mut undone = Undone { rollbacks: self.rollbacks()?, ..Undone::default() };
+        if undone.rollbacks.is_empty() {
+            return Ok(undone);
         }
-        for one in &undone.rollbacks {
-            let heard = |id: &String| members.iter().any(|member| member.id == *id && member.heard.is_some());
-            if !heard(&one.successor) {
-                continue;
-            }
-            let (history, true) = self.history(&one.successor)? else { continue };
-            let went_on: HashSet<Hash> = history.iter().map(Stored::line).collect();
-            // A machine that was itself a rollback's successor takes back what the one before it wrote.
-            let mut line = vec![one.machine.as_str()];
-            let mut at = 0;
-            while at < line.len() {
-                let before = undone.rollbacks.iter().filter(|other| other.successor == line[at]);
-                let before: Vec<_> = before.map(|other| other.machine.as_str()).collect();
-                line.extend(before.into_iter().filter(|id| !line.contains(id)).collect::<Vec<_>>());
-                at += 1;
-            }
-            for author in line {
-                for hash in authors.get(author).into_iter().flatten().filter(|hash| !went_on.contains(*hash))
-                {
-                    undone.lines.insert(*hash, author.to_owned());
-                }
-            }
+        let mut index = Index::default();
+        index.more(self)?;
+        let authors = index.authors(whose, members);
+        for (place, author) in index.undone(&undone.rollbacks, members, &authors, &self.heads()?) {
+            undone.lines.insert(*index.hash(place), members[author].id.clone());
         }
         Ok(undone)
     }
 
     /// Checks the store against itself: every hash is made anew, and every parent looked up.
     pub fn check(&self) -> Result<Checked, Failure> {
-        let mut checked = Checked::default();
-        let sound: String = self.db.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
-        if sound != "ok" {
-            checked.wrong.push(format!("SQLite: {sound}"));
-        }
-        let all = self.records("ORDER BY n", [])?;
-        let by_hash: HashMap<Hash, &Stored> = all.iter().map(|one| (one.hash, one)).collect();
-        for one in &all {
-            let name = record::hex(&one.hash[..8]);
-            checked.records += 1;
-            checked.uncertain += u64::from(one.record.doubt != 0);
-            if one.record.hash() != one.hash {
-                checked.wrong.push(format!("{name}: its hash is not that of what is stored"));
-            }
-            if one.record.parent != NO_PARENT && !by_hash.contains_key(&one.record.parent) {
-                checked.wrong.push(format!("{name}: its parent is not stored"));
-            }
-            match one.repeat_of {
-                None => checked.lines += 1,
-                Some(first) => {
-                    checked.repeats += 1;
-                    let proved = by_hash.get(&first).is_some_and(|first| {
-                        first.repeat_of.is_none() && first.record.same_line(&one.record)
-                    });
-                    if !proved {
-                        checked.wrong.push(format!("{name}: counted as a repeat without proof"));
-                    }
-                }
-            }
-        }
-        let mut asked = self.db.prepare("SELECT id, head FROM machines")?;
-        let heads = asked.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Hash>(1)?)))?;
-        for row in heads {
-            let (machine, head) = row?;
-            if head != NO_PARENT && !by_hash.contains_key(&head) {
-                checked.wrong.push(format!("{machine}: its last record is not stored"));
-            }
-        }
-        Ok(checked)
+        let _still = self.still()?;
+        let mut index = Index::default();
+        index.more(self)?;
+        let records = index.len() as u64;
+        let mut wrong: Vec<String> = self.damage()?.into_iter().collect();
+        wrong.append(&mut index.wrong);
+        wrong.extend(index.missing(&self.heads()?));
+        let lines = records - index.repeats;
+        Ok(Checked { records, lines, repeats: index.repeats, uncertain: index.uncertain, wrong })
     }
+
+    /// What SQLite itself finds wrong with the file.
+    pub fn damage(&self) -> Result<Option<String>, Failure> {
+        let sound: String = self.db.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+        Ok((sound != "ok").then(|| format!("SQLite: {sound}")))
+    }
+}
+
+/// A line to show, of more than one record when it was too long for one.
+pub struct Line {
+    /// The first record, with the text of all of them and every doubt about any.
+    pub stored: Stored,
+    pub undone: bool,
+}
+
+/// Puts the pieces of each long line together. The records are a machine's history, or all lines.
+pub fn join(records: Vec<Stored>, whose: Option<&HashMap<Id, String>>, undone: &Undone) -> Vec<Line> {
+    let mut lines: Vec<Line> = Vec::new();
+    let mut open = HashMap::new();
+    for one in records {
+        // In a machine's history a line may go on across a copy. Among all lines, two copies may
+        // each have ended it: there only the same machine goes on with its own.
+        let writer = whose.map(|whose| match one.record.written_in().and_then(|id| whose.get(&id)) {
+            Some(author) => author.clone(),
+            None => format!("by {}", one.delivered_by),
+        });
+        let origin = one.record.origin.clone();
+        let taken_back = undone.lines.contains_key(&one.line());
+        let cut = !one.record.newline && one.record.body.len() == LONGEST;
+        let at = match open.remove(&(writer.clone(), origin.source, origin.epoch, origin.start)) {
+            Some(at) => {
+                let line: &mut Line = &mut lines[at];
+                line.stored.record.body.extend(one.record.body);
+                line.stored.record.doubt |= one.record.doubt;
+                line.stored.record.newline = one.record.newline;
+                line.undone |= taken_back;
+                at
+            }
+            None => {
+                lines.push(Line { stored: one, undone: taken_back });
+                lines.len() - 1
+            }
+        };
+        if cut {
+            open.insert((writer, origin.source, origin.epoch, origin.end), at);
+        }
+    }
+    lines
 }
 
 fn now() -> i64 {
