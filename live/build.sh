@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs what install.sh needs from Ubuntu, and Rust where there is none, and builds Forklore.
 set -euo pipefail
+trap 'echo "${0##*/} stopped at line $LINENO" >&2' ERR
 cd "$(dirname "$0")/.."
 
 echo "== Tools"

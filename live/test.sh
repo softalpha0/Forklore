@@ -33,6 +33,11 @@ grep -q 'no way out' <<<"$way" || fail "a machine reaches the internet"
 sudo systemctl start forklore-story.timer
 
 "$(dirname "$0")/outside.sh" "$url"
+sudo systemctl kill -s KILL caddy
+sleep 1
+if page >/dev/null 2>&1; then fail "the web server was not killed"; fi
+for _ in $(seq 20); do if page >/dev/null 2>&1; then break; fi; sleep 1; done
+page >/dev/null || fail "the web server did not come back by itself"
 grep -q 'dport { 5001, 7400, 7480 } drop' <<<"$(sudo nft list table inet forklore_ports)" || fail "virtax's API is not closed to the network"
 
 # What it takes when nothing happens, and during a story: this is what boxd charges for.

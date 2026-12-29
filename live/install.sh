@@ -8,6 +8,7 @@
 #
 #   PORT  where the page is, as plain HTTP (8000): lead the outside to this port and to no other
 set -euo pipefail
+trap 'echo "${0##*/} stopped at line $LINENO" >&2' ERR
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$HOME/virtax}
@@ -78,7 +79,8 @@ sudo install -d -m 755 /var/www/forklore /opt/forklore
 [ -e /var/www/forklore/index.html ] || sudo install -m 644 "$repo/demo/forklore.html" /var/www/forklore/index.html
 sudo install -m 644 "$repo/live/Caddyfile" /etc/caddy/Caddyfile
 sudo install -d /etc/systemd/system/caddy.service.d
-printf '[Service]\nEnvironment="PORT=%s" "ADDRESS=%s"\n' "$port" "$ip" | sudo tee /etc/systemd/system/caddy.service.d/forklore.conf >/dev/null
+# Ubuntu's caddy tries once. At boot that can be before the server has its address.
+printf '[Service]\nEnvironment="PORT=%s" "ADDRESS=%s"\nRestart=on-failure\nRestartSec=5\n' "$port" "$ip" | sudo tee /etc/systemd/system/caddy.service.d/forklore.conf >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable -q caddy && sudo systemctl restart caddy
 
