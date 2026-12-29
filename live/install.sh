@@ -28,8 +28,9 @@ sudo install -m 644 "$repo/live/forklore-ports.service" /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable -q forklore-ports && sudo systemctl restart forklore-ports
 
-# Its default page would take the ports before our own is there.
-[ -e /etc/forklore/live.env ] || sudo systemctl stop caddy
+# On a new server its default page would take the ports before our own is there. The folder is root's
+# alone, so only root can tell whether the file is there.
+sudo test -e /etc/forklore/live.env || sudo systemctl stop caddy
 
 say "The program"
 program=$repo/target/x86_64-unknown-linux-musl/release/forklore
@@ -79,7 +80,7 @@ sudo install -d -m 755 /var/www/forklore /opt/forklore
 [ -e /var/www/forklore/index.html ] || sudo install -m 644 "$repo/demo/forklore.html" /var/www/forklore/index.html
 sudo install -m 644 "$repo/live/Caddyfile" /etc/caddy/Caddyfile
 sudo install -d /etc/systemd/system/caddy.service.d
-# Ubuntu's caddy tries once. At boot that can be before the server has its address.
+# Ubuntu's caddy is not started again when it ends with an error. Ours is.
 printf '[Service]\nEnvironment="PORT=%s" "ADDRESS=%s"\nRestart=on-failure\nRestartSec=5\n' "$port" "$ip" | sudo tee /etc/systemd/system/caddy.service.d/forklore.conf >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable -q caddy && sudo systemctl restart caddy
