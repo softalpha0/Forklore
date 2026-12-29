@@ -4,7 +4,7 @@
 set -euo pipefail
 url=${1%/}
 fail() { echo "WRONG: $*" >&2; exit 1; }
-code() { curl -sk -m 10 -o /dev/null -w '%{http_code}' "$@" || true; }
+code() { curl -sk -m 5 -o /dev/null -w '%{http_code}' "$@" || true; }
 
 page=$(curl -fsSk -m 30 "$url/")
 grep -qF 'on this server wrote it until' <<<"$page" || fail "this is not the live page"

@@ -1,41 +1,37 @@
 # The live demo
 
-A server that plays a small story on real virtax machines every few minutes, and shows the last one on a public page. The page can only be read: it is one file, with no command, key or program behind it.
+A server that plays a small story on real virtax machines every 15 minutes, and shows the last one on a public page. The page can only be read: it is one file, with no command, key or program behind it.
 
 Each story: a shop's machine writes its log while the collector is held still. It is copied three times and removed, and a copy delivers its lines. One of the copies gets a bad release and is rolled back.
 
 ## What it needs
 
-A spare server with x86-64, nested virtualization, 2 processors, 8 GB of memory, 60 GB of disk and Ubuntu 26.04. **virtax has no uninstall command**, so nothing else should be on it. Only ports 22, 80 and 443 may be open to the internet. Port 7400, virtax's API, must not be.
+A spare server with x86-64, nested virtualization, a kernel that loads modules, 2 processors, 8 GB of memory, 60 GB of disk and Ubuntu 24.04 or newer. **virtax has no uninstall command**, so nothing else should be on it. The page is plain HTTP on port 8000, and that is the only port to lead outside. Port 7400, virtax's API, must never be.
 
-## A server on AWS
+## On boxd
 
-[`aws.sh`](aws.sh) makes one, in AWS CloudShell. First get it there:
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/softalpha0/Forklore/live-server/live/aws.sh
-```
+[`boxd.sh`](boxd.sh) does it from a computer where the [boxd CLI](https://docs.boxd.sh/cli/installation) is signed in. It makes one isolated machine called `forklore` and nothing else. No sign-in is put on it, and boxd adds HTTPS in front of the page.
 
 | Command | What it does |
 |---|---|
-| `bash aws.sh create` | Asks for your public key and an email address, says what it will make and cost, and waits for a yes |
-| `bash aws.sh show` | Lists everything it made |
-| `bash aws.sh delete` | Lists it, waits for a yes, and deletes that alone |
+| `live/boxd.sh create` | Makes the machine, leads its address to port 8000, and reboots it cold if its kernel loads no modules |
+| `live/boxd.sh check` | Installs virtax and copies one machine. It ends with PASSED or FAILED |
+| `live/boxd.sh install` | Installs the demo, plays the first story, and looks at the page from outside |
+| `live/boxd.sh cost` | Says what an hour of the demo costs. It takes about an hour and a half |
+| `live/boxd.sh sleep` | Stops the machine until `wake`. If it were hibernated, a visit would wake it |
+| `live/boxd.sh wake` | Starts it again, and sets the demo up on it once more |
 
-- It makes one `m7i-flex.large` in `us-east-1`, in a network of its own. Everything is tagged `project=forklore`, and `show` and `delete` look for that tag only.
-- The server switches itself off on 18 January 2027 at 12:00 UTC. It is stopped then, not deleted, and nothing starts it again. Its disk goes on costing until `delete`.
-- A budget mails at $30 and at $55. AWS counts costs a few times a day, so a mail can be hours late. It counts the whole account from the day it was made, before credits.
-- After a stop and a start the server has another address. Then run `live/install.sh` again.
+After 4 hours without a visitor boxd hibernates the machine by itself. No stories are played then, and the next visitor wakes it.
 
-## Install it
+## On another server
 
-On the server, as a user who may use `sudo` without a password:
+As a user who may use `sudo` without a password:
 
 ```bash
 git clone https://github.com/softalpha0/Forklore.git && cd Forklore
 ```
 
-virtax's guide asks for a metal server on AWS. So first see whether virtax installs, and whether one machine copies. It ends with PASSED or FAILED:
+First see whether virtax installs, and whether one machine copies:
 
 ```bash
 live/check.sh
@@ -47,11 +43,7 @@ Then the demo:
 live/install.sh
 ```
 
-It ends with the page's address. On AWS that is `ADDRESS.sslip.io`, a public service that leads such names to the address in them. For a name of your own, let it lead to the server first, then:
-
-```bash
-SITE=forklore.example.com live/install.sh
-```
+For another port than 8000, put `PORT=...` before it.
 
 ## Look after it
 
@@ -68,9 +60,10 @@ SITE=forklore.example.com live/install.sh
 
 ## What is different from a normal cluster
 
-- There is no ingress node. It would take ports 80 and 443 of the server's address, and here the page has them.
-- The web server takes these ports of the server's own address only. The collector has port 80 too, at an address inside virtax, and a web server that asks for every address does not start.
+- There is no ingress node: the page needs none.
+- The web server takes port 8000 of the server's own address only.
+- virtax's API and console and the registry (ports 7400, 7480 and 5001) are closed to the server's network card, whatever is set in front of it.
 - The machines cannot reach the internet, and nobody on the internet can reach them.
 - The hooks are on, as the README advises.
 
-[`test.sh`](test.sh) holds a server to all of this. The [Live server](../.github/workflows/live.yml) workflow runs it on a fresh runner. In [the last run](https://github.com/softalpha0/Forklore/actions/runs/52440591391), with 2 processors and 8 GB, the same number of machines, points and disks was left after each of three stories. On AWS itself nothing of this has run yet.
+[`test.sh`](test.sh) holds a server to all of this, and [`outside.sh`](outside.sh) looks at it as anyone on the internet can. The [Live server](../.github/workflows/live.yml) workflow runs both on a fresh runner cut to 2 processors and 8 GB. On boxd itself nothing of this has run yet.
