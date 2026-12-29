@@ -102,7 +102,7 @@ fn disks<'a>(point: &'a Value, machine: &'a Value) -> Result<Vec<Disk<'a>>, Fail
     for one in point["disks"].as_array().into_iter().flatten() {
         let name = text(one, "name")?;
         let device = devices().find(|device| device["kind"] == "block" && device["name"] == name);
-        let mount_at = device.and_then(|device| device["mount_at"].as_str());
+        let mount_at = device.and_then(|device| device["mountAt"].as_str());
         disks.push(Disk { name, disk: text(one, "disk")?, mount_at });
     }
     disks.sort_by_key(|disk| disk.name != BOOT);
@@ -242,7 +242,7 @@ mod tests {
     fn every_disk_of_the_point_is_taken_with_its_name_and_place() {
         let machine = json!({ "shape": { "devices": [
             { "kind": "block", "name": "boot", "disk": "old_boot" },
-            { "kind": "block", "name": "data", "disk": "old_data", "mount_at": "/data" },
+            { "kind": "block", "name": "data", "disk": "old_data", "mountAt": "/data" },
             { "kind": "block", "name": "raw", "disk": "old_raw" },
             { "kind": "net", "name": "eth0", "network": "net_1" },
         ] } });

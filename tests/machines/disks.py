@@ -24,7 +24,7 @@ def expect(what, found, wanted):
 
 def state(machine):
     """What is on the data disk, and only if that is mounted."""
-    return inside(machine, "grep -q ' /data ' /proc/mounts && cat /data/state").decode().strip()
+    return inside(machine, "if grep -q ' /data ' /proc/mounts; then cat /data/state; else echo not mounted; fi").decode().strip()
 
 
 def up_to(machine, line):
@@ -38,6 +38,7 @@ try:
     data = cluster.disk(cluster.image)
     old = start(cluster, "db", writer("pipe", LINES, 0), [], more=["--block", f"data={data}:/data"])
     inside(old, "echo before > /data/state && sync")
+    expect("the data disk says:", state(old), "before")
     inside(old, f"echo {AT} > /truth.until; touch /start")
     until("the first lines in the store", lambda: len(lines(old)) >= AT)
     point = cluster.capture(old)
