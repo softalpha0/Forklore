@@ -26,7 +26,7 @@ jobs:
       - run: apt-get update -qq && apt-get install -y -qq ca-certificates git sudo >/dev/null
       - uses: actions/checkout@v4
       - run: live/build.sh
-      - run: target/x86_64-unknown-linux-musl/release/forklore --help
+      - run: ldd target/x86_64-unknown-linux-musl/release/forklore | grep "statically linked"
 
   server:
     runs-on: ubuntu-24.04
