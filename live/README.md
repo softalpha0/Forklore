@@ -61,6 +61,7 @@ For another port than 8000, put `PORT=...` before it.
 ## What is different from a normal cluster
 
 - There is no ingress node: the page needs none.
+- virtax gives its machines addresses from `10.64.0.0/11`, not from its usual `10.64.0.0/10`. A server on boxd can have an address of its own in the other half, such as `10.122.103.241`, and virtax then refuses the usual block. Where the server's own address, a route, a gateway or a DNS server is in `10.64.0.0/11` too, [`virtax.sh`](virtax.sh) stops before it installs anything, and says which.
 - The web server takes port 8000 of the server's own address only.
 - virtax's API and console and the registry (ports 7400, 7480 and 5001) are closed to the server's network card, whatever is set in front of it.
 - The machines cannot reach the internet, and nobody on the internet can reach them.

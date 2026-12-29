@@ -13,6 +13,42 @@ card=$(ip -4 route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
 [ -e /dev/kvm ] || { echo "there is no /dev/kvm: this server has no nested virtualization" >&2; exit 1; }
 blocks=${1:+$(cat "$1")}
 
+# The block virtax gives its machines addresses from. It must not hold anything this server has to reach,
+# and it has to hold the collector's 10.64.255.250. virtax's own is 10.64.0.0/10, but a server on boxd is
+# at an address in its upper half.
+machines=10.64.0.0/11
+number() { local IFS=.; read -r a b c d <<<"${1%/*}"; echo $(((a << 24) + (b << 16) + (c << 8) + d)); }
+meets() {
+    local one=32 two=32
+    [[ $1 != */* ]] || one=${1#*/}
+    [[ $2 != */* ]] || two=${2#*/}
+    local rest=$((32 - (one < two ? one : two)))
+    (($(number "$1") >> rest == $(number "$2") >> rest))
+}
+# What virtax itself put here, in a run before, is left out. The last file has the DNS servers behind 127.0.0.53.
+in_use() {
+    ip -o -4 addr show | awk '$2 !~ /^(virtax|vx)/ {print $4, "its own address on " $2}'
+    ip -4 route show table all | awk '{
+        to = ""; via = ""; card = ""
+        for (i = 1; i <= NF; i++) {
+            if (to == "" && $i ~ /^(default|[0-9.]+(\/[0-9]+)?)$/) to = $i
+            if ($i == "via") via = $(i + 1)
+            if ($i == "dev") card = $(i + 1)
+        }
+        if (card ~ /^(virtax|vx)/) next
+        if (to != "default" && to != "") print to, "a route on " card
+        if (via ~ /^[0-9.]+$/) print via, "a gateway on " card
+    }'
+    cat /etc/resolv.conf /run/systemd/resolve/resolv.conf 2>/dev/null |
+        awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ {print $2, "a DNS server"}'
+}
+met=$(in_use | sort -u | while read -r what why; do if meets "$machines" "$what"; then echo "  $what, $why"; fi; done)
+if [ -n "$met" ]; then
+    printf '%s\n' "virtax would give its machines addresses from $machines, but this server uses some of them:" "$met" \
+        "Nothing was installed. Forklore's collector is at 10.64.255.250, so another block does not do." >&2
+    exit 1
+fi
+
 printf '\n== virtax %s\n' "$version"
 mkdir -p "$work/bin" ~/.ssh && chmod 700 "$work" ~/.ssh && cd "$work"
 # The installer reaches the server over ssh, from the server itself. This key opens nothing else.
@@ -45,6 +81,7 @@ version = "$version"
 [cluster]
 ssh = "virtax-itself"
 at = "$ip"
+addresses = "$machines"
 
 [cluster.worker]
 outside = "$card"
