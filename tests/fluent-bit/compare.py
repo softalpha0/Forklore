@@ -229,8 +229,8 @@ def kills(cluster, central, since):
         else:
             until("the end of the app", lambda: truth(machine)[-1] == ["done"], 60)
             events = events_of({"": machine})
-        # No copy, so no dead connection: every try is over in seconds.
-        got, waited = settled(central, since, [machine], longest=180)
+        # No copy, so no dead connection. It tries again at least every 5 s.
+        got, waited = settled(central, since, [machine], longest=45)
         if WHEN == "machine":
             # A line can have left the machine before the log itself was on the disk. The app wrote it.
             events |= {(line, ()) for line in got}

@@ -79,7 +79,7 @@ if len(sys.argv) > 2:
         own = pairs.get((one["when"], one["copies"])) or kills.get({"central": "collector"}.get(one["when"], one["when"]), {})
         keys = ("lost", "repeated_without_a_mark")
         times = f"{one['copies']} copies" if one["copies"] else f"{one.get('rounds', 0)} kills"
-        rows.append([names[one["when"]], times, *counts(one, keys), *counts(own, keys), own.get("uncertain", "")])
+        rows.append([names[one["when"]], times, *counts(one, keys), *counts(own, keys), own.get("kept_twice_with_a_mark", "")])
     table(
-        ["Case", "", "Fluent Bit: lost", "repeated, no mark", "Forklore: lost", "repeated, no mark", "uncertain"], rows
+        ["Case", "", "Fluent Bit: lost", "repeated, no mark", "Forklore: lost", "repeated, no mark", "kept twice, marked"], rows
     )
