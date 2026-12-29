@@ -14,7 +14,7 @@ A spare server with x86-64, nested virtualization, a kernel that loads modules, 
 
 | Command | What it does |
 |---|---|
-| `live/boxd.sh create` | Makes the machine, leads its address to port 8000, and reboots it cold if its kernel loads no modules |
+| `live/boxd.sh create` | Makes the machine, leads its address to port 8000, and reboots it cold if its kernel loads no modules. If it was broken off, run it again |
 | `live/boxd.sh check` | Installs virtax and copies one machine. It ends with PASSED or FAILED |
 | `live/boxd.sh install` | Installs the demo, plays the first story, and looks at the page from outside |
 | `live/boxd.sh cost` | Says what an hour of the demo costs. It takes about an hour and a half |
