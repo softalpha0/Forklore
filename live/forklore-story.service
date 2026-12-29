@@ -1,0 +1,11 @@
+[Unit]
+Description=A small Forklore story on virtax, and the page of it
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/forklore/live.env
+ExecStart=/usr/bin/python3 /opt/forklore/story.py
+TimeoutStartSec=15min
+# A collector that a story held still when it was ended.
+ExecStopPost=-/usr/bin/pkill -CONT -f "[f]orklore collector"

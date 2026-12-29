@@ -1,0 +1,15 @@
+# What may not be reached over the machine's network card, whatever is set in front of it: virtax's API
+# and console, and the registry. The machine itself reaches them, as that does not go over the card.
+table inet forklore_ports
+delete table inet forklore_ports
+table inet forklore_ports {
+	chain in {
+		type filter hook input priority -10; policy accept;
+		iifname "CARD" tcp dport { 7400, 7480, 5001 } drop
+	}
+	# Docker leads the registry's port on to its container before the chain above sees it.
+	chain before {
+		type filter hook prerouting priority -310; policy accept;
+		iifname "CARD" tcp dport { 7400, 7480, 5001 } drop
+	}
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Close virtax's API to the network
+Before=docker.service virtax-control.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /opt/forklore/ports.nft
+
+[Install]
+WantedBy=multi-user.target
