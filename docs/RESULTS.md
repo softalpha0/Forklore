@@ -17,6 +17,8 @@ Every failed run is saved too:
 | [52407732732](https://github.com/softalpha0/Forklore/actions/runs/52407732732) | All Fluent Bit cases | 8 of 9 were green, but all were wrong: no machine could reach the central one. Now each case first has 50 of 50 lines arrive |
 | [52408588332](https://github.com/softalpha0/Forklore/actions/runs/52408588332) | 3 Fluent Bit cases | Green, but unfair to it: we had turned its checksums on, and it threw away parts after a kill. And we did not wait for its last lines |
 | [52409468074](https://github.com/softalpha0/Forklore/actions/runs/52409468074), [52410816500](https://github.com/softalpha0/Forklore/actions/runs/52410816500), [52413118828](https://github.com/softalpha0/Forklore/actions/runs/52413118828) | Fluent Bit kill cases, cancelled | The first still had the checksums on. In all three the test waited too long for a part that is never sent |
+| [52423438319](https://github.com/softalpha0/Forklore/actions/runs/52423438319) | 2 of 34 jobs | The new case with two disks did not find a module of the tests. The new case of a replaced log was too strict: lines that were in the new file before the agent's first look are rightly in doubt |
+| [52425415095](https://github.com/softalpha0/Forklore/actions/runs/52425415095) | 1 of 34 jobs, 8 cancelled | `forklore rollback` started the new machine without the place where its second disk was mounted: a fault in Forklore, fixed since. The rest was cancelled for the run with the fix |
 
 ## The feasibility checks
 
