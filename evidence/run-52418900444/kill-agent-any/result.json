@@ -1,0 +1,18 @@
+{
+  "who": "agent",
+  "where": "any",
+  "seed": 2534843522,
+  "rounds_wanted": 25,
+  "ok": true,
+  "rounds": 25,
+  "rounds_ok": 25,
+  "lines_written": 71257,
+  "lines_stored": 83233,
+  "kept_twice_with_a_mark": 11976,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 18382,
+  "only_in_its_memory": 0,
+  "reported_before_the_start_returned": 0,
+  "wrong": []
+}
