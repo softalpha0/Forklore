@@ -83,6 +83,7 @@ fn a_file_is_followed_over_a_restart_of_the_agent() {
     let mut agent = machine.agent();
     let log = machine.follow(&mut agent);
     assert!(bodies(&mut agent).is_empty());
+    a_moment();
     write(&log, "one\ntwo\nthr");
     assert_eq!(bodies(&mut agent), ["one", "two"]);
     drop(agent);
@@ -140,6 +141,7 @@ fn lines_no_look_saw_before_the_copy_are_kept_in_doubt() {
     let mut agent = machine.agent();
     let log = machine.follow(&mut agent);
     agent.pass();
+    a_moment();
     write(&log, "seen\n");
     agent.pass();
     write(&log, "unseen\n");
@@ -278,6 +280,15 @@ fn the_rest_of_a_replaced_file_is_in_doubt_after_a_copy() {
     assert_eq!(doubts, [0, doubt::MAYBE_OLD, doubt::MAYBE_OLD, doubt::MAYBE_OLD]);
 }
 
+/// Files are stamped with a clock that may be set back, and the proof must not follow it.
+#[test]
+fn a_clock_that_is_set_back_does_not_make_the_latest_time_earlier() {
+    let mut clock = Clock::default();
+    assert_eq!(clock.shown(1_000, 100), 1_000);
+    assert_eq!(clock.shown(700, 200), 1_100);
+    assert_eq!(clock.shown(2_000, 300), 2_000);
+}
+
 /// Another file with the old one's number is not the old one: numbers are used again.
 #[test]
 fn a_file_with_only_the_old_ones_number_is_not_taken_for_it() {
@@ -298,7 +309,7 @@ fn a_file_with_only_the_old_ones_number_is_not_taken_for_it() {
     }
     let again = (0..200).any(|n| {
         let other = identity(&std::fs::metadata(machine.path(&format!("other.{n}"))).unwrap());
-        (other.0, other.1) == (known.0, known.1)
+        (other.device, other.inode) == (known.device, known.inode)
     });
     write(&log, "new\n");
     let mut agent = machine.agent();
@@ -310,6 +321,7 @@ fn a_file_with_only_the_old_ones_number_is_not_taken_for_it() {
 fn rotated(machine: &Machine, log: &Path) {
     write(log, "old\n");
     std::fs::rename(log, machine.path("app.log.1")).unwrap();
+    a_moment();
     write(log, "new\n");
 }
 

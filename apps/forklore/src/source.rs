@@ -5,20 +5,21 @@
 //! the pipe go on. What a look proves about lines from before a copy is in packages/record.
 
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::fs::{FileExt, MetadataExt};
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use generation::Generation;
 use record::{Hash, Id, Record, Stretch};
 
 use crate::Failure;
 use crate::attach::{Attached, FINISHED};
-use crate::queue::{Place, Queue};
+use crate::queue::{Alone, Identity, Place, Queue};
 
 /// A line longer than this is kept in pieces. Always cut at the same places, so that every copy
 /// cuts it alike.
@@ -49,6 +50,32 @@ struct Desk {
     news: Box<dyn Fn() + Send>,
     /// Whether the disk has room for more lines, asked once in every round.
     room: bool,
+    clock: Clock,
+}
+
+/// The time that files are stamped with, in nanoseconds, but never set back.
+#[derive(Default)]
+struct Clock {
+    /// The most that it was ever ahead of the time since the machine started.
+    ahead: u64,
+}
+
+impl Clock {
+    /// No file made until now has a later stamp, even if the clock was set back since the look before.
+    fn latest(&mut self) -> u64 {
+        let read = |clock| {
+            let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+            // SAFETY: clock_gettime writes to one live timespec.
+            unsafe { libc::clock_gettime(clock, &mut now) };
+            now.tv_sec.cast_unsigned() * 1_000_000_000 + now.tv_nsec.cast_unsigned()
+        };
+        self.shown(read(libc::CLOCK_REALTIME), read(libc::CLOCK_BOOTTIME))
+    }
+
+    fn shown(&mut self, wall: u64, started: u64) -> u64 {
+        self.ahead = self.ahead.max(wall.saturating_sub(started));
+        wall.max(started + self.ahead)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -300,6 +327,8 @@ struct Followed {
     place: Place,
     /// Since when another file has been at the path, and this one has not grown.
     replaced: Option<Instant>,
+    /// The folder was searched for the file that was read last, and it is not there.
+    missed: bool,
 }
 
 impl Followed {
@@ -313,70 +342,123 @@ impl Followed {
             taken: 0,
             stretches: Vec::new(),
         });
-        Ok(Self { path, file: None, place, replaced: None })
+        Ok(Self { path, file: None, place, replaced: None, missed: false })
     }
 
-    /// What comes next is read from the beginning of a file. `none_yet` is the generation in which a
-    /// look last proved that none of it was written yet: a later one may have been copied since.
-    fn again(&mut self, file: Option<(u64, u64)>, none_yet: Option<Id>) {
+    /// What comes next is read from the beginning of a file. `none_yet` is the generation in which
+    /// it is proved that none of it was written yet: a later one may have been copied since.
+    fn again(&mut self, file: Option<Identity>, none_yet: Option<Id>) {
         self.place.file = file;
         self.place.epoch += 1;
         self.place.taken = 0;
+        self.begin(none_yet);
+    }
+
+    fn begin(&mut self, none_yet: Option<Id>) {
         self.place.stretches = none_yet
             .map(|generation| Stretch { generation: Some(generation), end: 0, maybe_old: false })
             .into_iter()
             .collect();
     }
 
+    /// The generation a file was certainly made in or after. That it was not at the path proves
+    /// nothing: it may have been written elsewhere before a copy, and moved here since.
+    fn made_in(&self, file: Identity) -> Option<Id> {
+        let alone = self.place.alone?;
+        (file.born? > alone.by).then_some(alone.generation)
+    }
+
+    /// Notes this generation as one in which no file was at the path but the one that is read.
+    fn alone(&mut self, desk: &mut Desk, generation: Option<Id>) -> Result<(), Failure> {
+        let by = desk.clock.latest();
+        if generation == self.place.alone.map(|alone| alone.generation) {
+            return Ok(());
+        }
+        let by = self.place.alone.map_or(by, |before| before.by.max(by));
+        let alone = generation.map(|generation| Alone { generation, by });
+        desk.keep(&mut self.place.clone(), Place { alone, ..self.place.clone() }, &[])?;
+        self.place.alone = alone;
+        Ok(())
+    }
+
+    /// The file that was read last, when it was moved within its folder while no agent ran.
+    fn moved(&self, known: Identity) -> io::Result<Option<File>> {
+        let folder = Path::new(&self.path).parent().unwrap_or(Path::new("/"));
+        for entry in std::fs::read_dir(folder)?.flatten() {
+            let Ok(found) = entry.metadata() else { continue };
+            if !found.is_file() || known.born.is_none() || identity(&found) != known {
+                continue;
+            }
+            let Ok(file) = File::open(entry.path()) else { continue };
+            // It may have been moved on, and another put in its place, since the folder was read.
+            if identity(&file.metadata()?) == known {
+                return Ok(Some(file));
+            }
+        }
+        Ok(None)
+    }
+
     /// Whether another file has taken this one's path. While none has, this generation is noted as
     /// one in which nothing of the next file was written.
-    fn replaced(&mut self, desk: &Desk) -> Result<bool, Failure> {
+    fn replaced(&mut self, desk: &mut Desk) -> Result<bool, Failure> {
         let mut other = false;
         let (generation, _) = desk.look(|| {
             other = match std::fs::metadata(&self.path) {
                 Ok(at) => Some(identity(&at)) != self.place.file,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+                Err(error) if error.kind() == ErrorKind::NotFound => false,
                 Err(error) => return Err(error),
             };
             Ok(0)
         })?;
-        if !other && generation != self.place.alone {
-            let next = Place { alone: generation, ..self.place.clone() };
-            desk.keep(&mut self.place, next, &[])?;
+        if !other {
+            self.alone(desk, generation)?;
         }
         Ok(other)
     }
 
-    fn open(&mut self, desk: &Desk) -> Result<bool, Failure> {
+    fn open(&mut self, desk: &mut Desk) -> Result<bool, Failure> {
         let mut opened = None;
         let (generation, _) = desk.look(|| {
             opened = match File::open(&self.path) {
                 Ok(file) => Some(file),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                Err(error) if error.kind() == ErrorKind::NotFound => None,
                 Err(error) => return Err(error),
             };
             Ok(0)
         })?;
-        let Some(file) = opened else {
-            if self.place.file.is_none() {
-                desk.note(&mut self.place, generation, 0)?;
-            }
-            return Ok(false);
-        };
-        let found = identity(&file.metadata()?);
+        let found = opened.as_ref().map(File::metadata).transpose()?.map(|found| identity(&found));
         match self.place.file {
-            None => self.place.file = Some(found),
-            Some(known) if known != found => {
-                eprintln!(
-                    "{} was replaced while no agent ran: what was left of the old file is not read",
-                    self.path
-                );
-                self.again(Some(found), self.place.alone);
+            Some(known) if found != Some(known) => {
+                // Replaced while no agent ran. What is left of the old file comes first; then it is
+                // let go like any other that was replaced.
+                if !self.missed {
+                    if let Some(old) = self.moved(known)? {
+                        self.file = Some(old);
+                        return Ok(true);
+                    }
+                    self.missed = true;
+                }
+                if let Some(found) = found {
+                    eprintln!(
+                        "{} was replaced while no agent ran, and the old file is not in its folder: \
+                         what was left of it is not read",
+                        self.path
+                    );
+                    self.again(Some(found), self.made_in(found));
+                }
             }
             Some(_) => {}
+            None => match found {
+                None => self.alone(desk, generation)?,
+                Some(found) => {
+                    self.place.file = Some(found);
+                    self.begin(self.made_in(found));
+                }
+            },
         }
-        self.file = Some(file);
-        Ok(true)
+        self.missed &= opened.is_none();
+        self.file = opened;
+        Ok(self.file.is_some())
     }
 
     fn step(&mut self, desk: &mut Desk) -> Result<Step, Failure> {
@@ -411,7 +493,7 @@ impl Followed {
         if let_go {
             self.file = None;
             self.replaced = None;
-            self.again(None, self.place.alone);
+            self.again(None, None);
             return Ok(Step::Took);
         }
         if other && self.replaced.is_none() {
@@ -421,8 +503,13 @@ impl Followed {
     }
 }
 
-fn identity(file: &std::fs::Metadata) -> (u64, u64) {
-    (file.dev(), file.ino())
+fn identity(file: &std::fs::Metadata) -> Identity {
+    let born = file.created().ok().and_then(|born| born.duration_since(UNIX_EPOCH).ok());
+    Identity {
+        device: file.dev(),
+        inode: file.ino(),
+        born: born.and_then(|born| u64::try_from(born.as_nanos()).ok()),
+    }
 }
 
 enum Source {
@@ -454,7 +541,7 @@ impl Taker {
         news: Box<dyn Fn() + Send>,
     ) -> Result<Self, Failure> {
         let head = locked(&queue).head()?;
-        let desk = Desk { queue, id, head, news, room: true };
+        let desk = Desk { queue, id, head, news, room: true, clock: Clock::default() };
         Ok(Self { desk, sources: Vec::new(), generation: None, said: String::new() })
     }
 
@@ -526,6 +613,7 @@ impl Taker {
             );
             self.desk.room = room;
         }
+        self.desk.clock.latest();
         let mut took = false;
         let mut sources = std::mem::take(&mut self.sources);
         sources.retain_mut(|source| match source.step(&mut self.desk) {

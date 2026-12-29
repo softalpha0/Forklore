@@ -36,14 +36,32 @@ pub struct Queue {
 pub struct Place {
     pub source: [u8; 16],
     pub name: String,
-    /// A file's device and inode; none for a pipe, or while there is no file.
-    pub file: Option<(u64, u64)>,
+    /// None for a pipe, or while there is no file.
+    pub file: Option<Identity>,
     /// The generation in which a look last found no other file at this one's path.
-    pub alone: Option<Id>,
+    pub alone: Option<Alone>,
     pub epoch: u64,
     /// Every byte before it is in a record.
     pub taken: u64,
     pub stretches: Vec<Stretch>,
+}
+
+/// Which file it is, wherever it is moved to in its filesystem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Identity {
+    pub device: u64,
+    pub inode: u64,
+    /// When it was made, in nanoseconds: a number is given to another file once its own is gone. None
+    /// where the filesystem does not say.
+    pub born: Option<u64>,
+}
+
+/// A file made after `by` was made in this generation, or in one copied from it since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Alone {
+    pub generation: Id,
+    /// No clock of this memory had shown a later time when the generation was first seen.
+    pub by: u64,
 }
 
 impl Queue {
@@ -58,8 +76,8 @@ impl Queue {
              CREATE TABLE IF NOT EXISTS queue (
                  n INTEGER PRIMARY KEY AUTOINCREMENT, hash BLOB NOT NULL UNIQUE, record BLOB NOT NULL);
              CREATE TABLE IF NOT EXISTS sources (
-                 source BLOB PRIMARY KEY, name TEXT NOT NULL, device INTEGER, inode INTEGER,
-                 alone BLOB, epoch INTEGER NOT NULL, taken INTEGER NOT NULL, stretches TEXT NOT NULL);
+                 source BLOB PRIMARY KEY, name TEXT NOT NULL, device INTEGER, inode INTEGER, born INTEGER,
+                 alone BLOB, alone_by INTEGER, epoch INTEGER NOT NULL, taken INTEGER NOT NULL, stretches TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS lives (
                  n INTEGER PRIMARY KEY AUTOINCREMENT, generation BLOB NOT NULL UNIQUE, number INTEGER NOT NULL, machine TEXT);",
         )?;
@@ -108,14 +126,16 @@ impl Queue {
             tx.execute("INSERT OR REPLACE INTO head (one, hash) VALUES (1, ?)", [hash])?;
         }
         tx.execute(
-            "INSERT OR REPLACE INTO sources (source, name, device, inode, alone, epoch, taken, stretches)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO sources (source, name, device, inode, born, alone, alone_by, epoch, taken, stretches)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             params![
                 place.source,
                 place.name,
-                place.file.map(|file| file.0.cast_signed()),
-                place.file.map(|file| file.1.cast_signed()),
-                place.alone,
+                place.file.map(|file| file.device.cast_signed()),
+                place.file.map(|file| file.inode.cast_signed()),
+                place.file.and_then(|file| file.born).map(u64::cast_signed),
+                place.alone.map(|alone| alone.generation),
+                place.alone.map(|alone| alone.by.cast_signed()),
                 place.epoch.cast_signed(),
                 place.taken.cast_signed(),
                 stretches_to_text(&place.stretches),
@@ -136,20 +156,23 @@ impl Queue {
 
     fn place_where(&self, what: &str, with: impl rusqlite::Params) -> Result<Option<Place>, Failure> {
         let sql = format!(
-            "SELECT source, name, device, inode, alone, epoch, taken, stretches FROM sources WHERE {what} LIMIT 1"
+            "SELECT source, name, device, inode, born, alone, alone_by, epoch, taken, stretches FROM sources WHERE {what} LIMIT 1"
         );
         let found = self
             .db
             .query_row(&sql, with, |row| {
-                let file = row.get::<_, Option<i64>>(2)?.zip(row.get::<_, Option<i64>>(3)?);
+                let number =
+                    |at| Ok::<_, rusqlite::Error>(row.get::<_, Option<i64>>(at)?.map(i64::cast_unsigned));
+                let (device, inode, born) = (number(2)?, number(3)?, number(4)?);
+                let alone = row.get::<_, Option<Id>>(5)?.zip(number(6)?);
                 Ok((
                     row.get::<_, [u8; 16]>(0)?,
                     row.get(1)?,
-                    file.map(|(device, inode)| (device.cast_unsigned(), inode.cast_unsigned())),
-                    row.get(4)?,
-                    row.get::<_, i64>(5)?.cast_unsigned(),
-                    row.get::<_, i64>(6)?.cast_unsigned(),
-                    row.get::<_, String>(7)?,
+                    device.zip(inode).map(|(device, inode)| Identity { device, inode, born }),
+                    alone.map(|(generation, by)| Alone { generation, by }),
+                    row.get::<_, i64>(7)?.cast_unsigned(),
+                    row.get::<_, i64>(8)?.cast_unsigned(),
+                    row.get::<_, String>(9)?,
                 ))
             })
             .optional()?;
@@ -249,8 +272,8 @@ mod tests {
         let place = Place {
             source: [1; 16],
             name: "/var/log/app.log".into(),
-            file: Some((5, u64::MAX)),
-            alone: Some([0x0e; 16]),
+            file: Some(Identity { device: 5, inode: u64::MAX, born: Some(7) }),
+            alone: Some(Alone { generation: [0x0e; 16], by: 8 }),
             epoch: 2,
             taken: 77,
             stretches: vec![
