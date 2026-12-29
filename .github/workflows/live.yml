@@ -17,10 +17,14 @@ permissions:
   contents: read
 
 jobs:
-  # What a new server lacks, the runner may have. So the build is also done in a bare Ubuntu 26.04.
+  # What a new server lacks, the runner may have. So the build is also done in a bare Ubuntu.
   bare:
     runs-on: ubuntu-24.04
-    container: ubuntu:26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["24.04", "26.04"]
+    container: ubuntu:${{ matrix.ubuntu }}
     timeout-minutes: 30
     steps:
       - run: apt-get update -qq && apt-get install -y -qq ca-certificates git sudo >/dev/null
@@ -28,46 +32,9 @@ jobs:
       - run: live/build.sh
       - run: ldd target/x86_64-unknown-linux-musl/release/forklore | grep "statically linked"
 
-  # The server's kernel on AWS is not the runner's: virtax's own module is built for it here.
-  aws-kernel:
-    runs-on: ubuntu-24.04
-    container: ubuntu:26.04
-    timeout-minutes: 20
-    steps:
-      - run: |
-          apt-get update -qq && apt-get install -y -qq ca-certificates curl dkms linux-headers-aws >/dev/null
-          curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.25/virtax-host-dkms_0.1.25_all.deb
-          dpkg --unpack virtax-host-dkms_0.1.25_all.deb
-          kernel=$(ls /lib/modules | grep aws | sort -V | tail -1)
-          source=$(ls -d /usr/src/virtax-host-*)
-          name=$(sed -n 's/^PACKAGE_NAME="\?\([^"]*\)"\?$/\1/p' "$source/dkms.conf")
-          version=$(sed -n 's/^PACKAGE_VERSION="\?\([^"]*\)"\?$/\1/p' "$source/dkms.conf")
-          dkms build "$name/$version" -k "$kernel" || { cat /var/lib/dkms/*/*/build/make.log; exit 1; }
-          find /var/lib/dkms -name '*.ko*' -exec modinfo {} + | grep -E '^(filename|vermagic)'
-
-  # Making, showing and deleting the server, against a stand-in for AWS. It has no account and no key.
-  aws-script:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 -m venv ~/moto && ~/moto/bin/pip install -q 'moto[server]==5.2.7'
-      - run: PATH=$HOME/moto/bin:$PATH live/aws-test.sh
-      - name: The day it switches itself off
-        run: |
-          live/aws.sh first-start | sudo bash
-          systemctl list-timers forklore-off.timer --no-pager | tee /dev/stderr | grep -q '2027-01-18 12:00:00 UTC'
-          # The same with a day that is soon, and a file in the place of switching off.
-          live/aws.sh first-start | sed "s/^OnCalendar=.*/OnCalendar=$(date -u -d '+20 seconds' '+%F %T UTC')/; s/^AccuracySec=.*/AccuracySec=1s/
-              s#^ExecStart=.*#ExecStart=/usr/bin/touch /run/switched-off#" | sudo bash
-          sleep 30
-          ls -l /run/switched-off
-
   server:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      SITE: localhost
     steps:
       - uses: actions/checkout@v4
       - name: Room for the pool

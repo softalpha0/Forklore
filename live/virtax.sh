@@ -18,11 +18,11 @@ mkdir -p "$work/bin" ~/.ssh && chmod 700 "$work" ~/.ssh && cd "$work"
 # The installer reaches the server over ssh, from the server itself. This key opens nothing else.
 [ -f ssh-key ] || ssh-keygen -q -t ed25519 -N '' -C virtax-install -f ssh-key
 grep -qF "$(cut -d' ' -f2 ssh-key.pub)" ~/.ssh/authorized_keys 2>/dev/null ||
-    echo "from=\"$ip\" $(cat ssh-key.pub)" >> ~/.ssh/authorized_keys
+    echo "from=\"127.0.0.1\" $(cat ssh-key.pub)" >> ~/.ssh/authorized_keys
 grep -q '^Host virtax-itself$' ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<T
 Host virtax-itself
-    HostName $ip
-    User $USER
+    HostName 127.0.0.1
+    User $(id -un)
     IdentityFile $work/ssh-key
     IdentitiesOnly yes
     StrictHostKeyChecking accept-new

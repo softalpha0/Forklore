@@ -2,11 +2,9 @@
 # Holds the live demo on this computer to what it promises: after each story the page is a new one,
 # nothing of the one before is left, only the page can be reached from outside, and only to read.
 set -euo pipefail
-site=${SITE:-localhost}
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-# At the address the internet's traffic comes in by.
-get() { curl -sk --resolve "$site:443:$ip" --resolve "$site:80:$ip" "$@"; }
-page() { get -fS "https://$site/"; }
+url=http://$ip:${PORT:-8000}
+page() { curl -fsS "$url/"; }
 left() {
     sudo sh -c 'set -a; . /etc/forklore/live.env
         for what in machine point disk; do vx $what list --json | grep -c "\"id\"" || true; done' | tr '\n' ' '
@@ -34,18 +32,12 @@ way=$(sudo sh -c "set -a; . /etc/forklore/live.env
 grep -q 'no way out' <<<"$way" || fail "a machine reaches the internet"
 sudo systemctl start forklore-story.timer
 
-for method in POST PUT DELETE; do
-    code=$(get -o /dev/null -w '%{http_code}' -X $method "https://$site/")
-    [ "$code" = 405 ] || fail "$method was answered with $code"
-done
-for path in store.db .env ../forklore/store.db front view/1/all; do
-    code=$(get --path-as-is -o /dev/null -w '%{http_code}' "https://$site/$path")
-    [ "$code" = 404 ] || fail "/$path was answered with $code"
-done
-code=$(get -o /dev/null -w '%{http_code}' "http://$site/")
-[ "$code" = 308 ] || fail "http was answered with $code"
-grep -qiE 'api[-_]key|VIRTAX_API' <<<"$(page)" && fail "the page has something of the key"
-for port in 80 443; do
-    grep -q caddy <<<"$(sudo ss -Hltnp "src $ip:$port")" || fail "port $port is not the web server's"
-done
+"$(dirname "$0")/outside.sh" "$url"
+grep -q 'dport { 5001, 7400, 7480 } drop' <<<"$(sudo nft list table inet forklore_ports)" || fail "virtax's API is not closed to the network"
+
+# What it takes when nothing happens, and during a story: this is what boxd charges for.
+used() { awk '/^cpu /{print $2 + $3 + $4 + $7 + $8 + $9}' /proc/stat; }
+start=$(used); sleep 60; idle=$(($(used) - start))
+start=$(used); sudo systemctl start forklore-story.service; busy=$(($(used) - start))
+echo "processor time: $((idle / 100)).$((idle % 100)) s in a quiet minute, $((busy / 100)) s for a story. Memory used: $(free -m | awk '/^Mem/{print $3}') MiB"
 echo "ok"

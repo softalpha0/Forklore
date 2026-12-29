@@ -24,7 +24,7 @@ import time
 
 STORE = pathlib.Path("/var/lib/forklore/store.db")
 PAGE = pathlib.Path(os.environ.get("PAGE", "/var/www/forklore/index.html"))
-EVERY = os.environ.get("EVERY", "10 minutes")
+EVERY = os.environ.get("EVERY", "15 minutes")
 HOST = "10.64.255.250"
 NETWORK, IMAGE = "forklore-live", "forklore-live-image"
 IMAGES = [

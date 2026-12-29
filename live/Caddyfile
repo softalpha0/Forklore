@@ -1,10 +1,11 @@
 # The page, to read only: files are the one thing this server hands out. There is nothing behind it.
+# It is plain HTTP: what stands in front of the machine on boxd adds HTTPS.
 {
 	admin off
+	auto_https off
 }
 
-{$SITE} {
-	# This address alone: the collector has port 80 of an address of its own, inside virtax.
+http://:{$PORT} {
 	bind {$ADDRESS}
 	root * /var/www/forklore
 	encode gzip

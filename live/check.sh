@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # The first thing to run on a new kind of server: does virtax install, and does one machine copy? It says
-# PASSED or FAILED, and needs nothing of Forklore. virtax's guide asks for a metal server on AWS.
+# PASSED or FAILED, and needs nothing of Forklore.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=${WORK:-$HOME/virtax}
 began=$SECONDS
 trap 'echo; echo "FAILED after $((SECONDS - began)) s, at: $step" >&2' ERR
 
-step="the tools"
+step="looking for kernel modules. This kernel loads none: reboot the machine cold, and run this again"
+[ -e /proc/modules ]
+step="the tools, and the headers of kernel $(uname -r)"
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl jq openssh-server >/dev/null
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl dkms jq "linux-headers-$(uname -r)" openssh-server >/dev/null
 echo "$(lscpu | sed -n 's/^Model name: *//p'), $(nproc) processors, $(free -g | awk '/^Mem/{print $2}') GiB, kernel $(uname -r)"
 step="installing virtax"
 "$here/virtax.sh"

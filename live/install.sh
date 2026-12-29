@@ -6,24 +6,27 @@
 #
 # It can be run again. virtax has no uninstall command: use a server that has nothing else on it.
 #
-#   SITE  the page's name, which has to lead to this server. Left out, on AWS: ADDRESS.sslip.io
+#   PORT  where the page is, as plain HTTP (8000): lead the outside to this port and to no other
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$HOME/virtax}
+port=${PORT:-8000}
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+card=$(ip -4 route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
 say() { printf '\n== %s\n' "$*"; }
 
-if [ -z "${SITE:-}" ]; then
-    aws=http://169.254.169.254/latest
-    outside=$(curl -fsS -m 5 -H "X-aws-ec2-metadata-token: $(curl -fsS -m 5 -X PUT -H \
-        'X-aws-ec2-metadata-token-ttl-seconds: 60' $aws/api/token)" $aws/meta-data/public-ipv4) ||
-        { echo "say the page's name: SITE=forklore.example.com live/install.sh" >&2; exit 1; }
-    SITE=${outside//./-}.sslip.io
-fi
 [ -e /dev/kvm ] || { echo "there is no /dev/kvm: the server was made without nested virtualization" >&2; exit 1; }
 
 "$repo/live/build.sh"
+
+say "Ports that stay closed"
+sudo install -d -m 755 /opt/forklore
+sed "s/CARD/$card/" "$repo/live/forklore-ports.nft" | sudo tee /opt/forklore/ports.nft >/dev/null
+sudo install -m 644 "$repo/live/forklore-ports.service" /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable -q forklore-ports && sudo systemctl restart forklore-ports
+
 # Its default page would take the ports before our own is there.
 [ -e /etc/forklore/live.env ] || sudo systemctl stop caddy
 
@@ -36,17 +39,17 @@ if ! sudo docker inspect registry >/dev/null 2>&1; then
     for from in mirror.gcr.io/library docker.io/library public.ecr.aws/docker/library; do
         if sudo docker pull -q "$from/registry:2"; then break; fi
     done
-    sudo docker run -d --name registry --restart always -p "127.0.0.1:5000:5000" -p "$ip:5000:5000" "$from/registry:2" >/dev/null
+    sudo docker run -d --name registry --restart always -p "127.0.0.1:5001:5000" -p "$ip:5001:5000" "$from/registry:2" >/dev/null
 fi
-until curl -sf "http://$ip:5000/v2/" >/dev/null; do sleep 0.5; done
+until curl -sf "http://$ip:5001/v2/" >/dev/null; do sleep 0.5; done
 # Named by what is in it, so that virtax sees when it is another one.
 tag=$(sha256sum "$program" | cut -c1-12)
 build=$(mktemp -d)
 cp "$program" "$build/forklore"
 printf 'FROM scratch\nCOPY forklore /bin/forklore\nENTRYPOINT ["/bin/forklore"]\n' > "$build/Dockerfile"
 # Docker sends to a registry without TLS only at an address of this computer alone.
-sudo docker build -q -t "127.0.0.1:5000/forklore:$tag" "$build" >/dev/null
-sudo docker push -q "127.0.0.1:5000/forklore:$tag" >/dev/null
+sudo docker build -q -t "127.0.0.1:5001/forklore:$tag" "$build" >/dev/null
+sudo docker push -q "127.0.0.1:5001/forklore:$tag" >/dev/null
 rm -r "$build"
 
 services=$(mktemp)
@@ -54,12 +57,12 @@ cat > "$services" <<T
 [[cluster.host_services]]
 name = "forklore-collector"
 at = "10.64.255.250"
-image = "$ip:5000/forklore:$tag"
+image = "$ip:5001/forklore:$tag"
 command = ["/bin/forklore", "collector"]
 
 [[cluster.guest_services]]
 name = "forklore"
-image = "$ip:5000/forklore:$tag"
+image = "$ip:5001/forklore:$tag"
 command = ["/bin/forklore", "agent"]
 hooks = ["before-capture", "after-start-from-point", "after-wake"]
 T
@@ -75,7 +78,7 @@ sudo install -d -m 755 /var/www/forklore /opt/forklore
 [ -e /var/www/forklore/index.html ] || sudo install -m 644 "$repo/demo/forklore.html" /var/www/forklore/index.html
 sudo install -m 644 "$repo/live/Caddyfile" /etc/caddy/Caddyfile
 sudo install -d /etc/systemd/system/caddy.service.d
-printf '[Service]\nEnvironment="SITE=%s" "ADDRESS=%s"\n' "$SITE" "$ip" | sudo tee /etc/systemd/system/caddy.service.d/site.conf >/dev/null
+printf '[Service]\nEnvironment="PORT=%s" "ADDRESS=%s"\n' "$port" "$ip" | sudo tee /etc/systemd/system/caddy.service.d/forklore.conf >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable -q caddy && sudo systemctl restart caddy
 
@@ -96,4 +99,4 @@ sudo systemctl start forklore-story.service ||
     { sudo journalctl -u forklore-story.service --no-pager -n 30; exit 1; }
 sudo journalctl -u forklore-story.service --no-pager -n 4 -o cat
 
-say "Done: https://$SITE/"
+say "Done: http://$ip:$port/, for this server alone until its port $port is led outside"
