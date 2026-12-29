@@ -300,7 +300,7 @@ fn a_file_with_only_the_old_ones_number_is_not_taken_for_it() {
     write(&log, "one\n");
     agent.pass();
     drop(agent);
-    let known = identity(&std::fs::metadata(&log).unwrap());
+    let known = identity(&File::open(&log).unwrap()).unwrap();
     std::fs::remove_file(&log).unwrap();
     a_moment();
     // The same number, or none to test: how a filesystem gives them is its own affair.
@@ -308,7 +308,7 @@ fn a_file_with_only_the_old_ones_number_is_not_taken_for_it() {
         write(&machine.path(&format!("other.{n}")), "not the log's\n");
     }
     let again = (0..200).any(|n| {
-        let other = identity(&std::fs::metadata(machine.path(&format!("other.{n}"))).unwrap());
+        let other = identity(&File::open(machine.path(&format!("other.{n}"))).unwrap()).unwrap();
         (other.device, other.inode) == (known.device, known.inode)
     });
     write(&log, "new\n");

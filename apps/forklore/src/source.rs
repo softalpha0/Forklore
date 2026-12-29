@@ -4,15 +4,16 @@
 //! than that, make the records, put them on disk together with the place reached, and only then let
 //! the pipe go on. What a look proves about lines from before a copy is in packages/record.
 
+use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
-use std::os::unix::fs::{FileExt, MetadataExt};
+use std::os::unix::fs::{DirEntryExt, FileExt};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use generation::Generation;
 use record::{Hash, Id, Record, Stretch};
@@ -385,13 +386,12 @@ impl Followed {
     fn moved(&self, known: Identity) -> io::Result<Option<File>> {
         let folder = Path::new(&self.path).parent().unwrap_or(Path::new("/"));
         for entry in std::fs::read_dir(folder)?.flatten() {
-            let Ok(found) = entry.metadata() else { continue };
-            if !found.is_file() || known.born.is_none() || identity(&found) != known {
+            // Only a file with the same number is opened: opening a pipe would wait for its writer.
+            if known.born.is_none() || entry.ino() != known.inode || !entry.file_type()?.is_file() {
                 continue;
             }
             let Ok(file) = File::open(entry.path()) else { continue };
-            // It may have been moved on, and another put in its place, since the folder was read.
-            if identity(&file.metadata()?) == known {
+            if identity(&file)? == known {
                 return Ok(Some(file));
             }
         }
@@ -402,9 +402,10 @@ impl Followed {
     /// one in which nothing of the next file was written.
     fn replaced(&mut self, desk: &mut Desk) -> Result<bool, Failure> {
         let mut other = false;
+        let path = CString::new(self.path.as_str())?;
         let (generation, _) = desk.look(|| {
-            other = match std::fs::metadata(&self.path) {
-                Ok(at) => Some(identity(&at)) != self.place.file,
+            other = match stat(libc::AT_FDCWD, &path, 0) {
+                Ok(at) => Some(at) != self.place.file,
                 Err(error) if error.kind() == ErrorKind::NotFound => false,
                 Err(error) => return Err(error),
             };
@@ -426,7 +427,7 @@ impl Followed {
             };
             Ok(0)
         })?;
-        let found = opened.as_ref().map(File::metadata).transpose()?.map(|found| identity(&found));
+        let found = opened.as_ref().map(identity).transpose()?;
         match self.place.file {
             Some(known) if found != Some(known) => {
                 // Replaced while no agent ran. What is left of the old file comes first; then it is
@@ -503,13 +504,26 @@ impl Followed {
     }
 }
 
-fn identity(file: &std::fs::Metadata) -> Identity {
-    let born = file.created().ok().and_then(|born| born.duration_since(UNIX_EPOCH).ok());
-    Identity {
-        device: file.dev(),
-        inode: file.ino(),
-        born: born.and_then(|born| u64::try_from(born.as_nanos()).ok()),
-    }
+/// Asked of the kernel itself: with musl, the standard library does not say when a file was made.
+fn stat(folder: RawFd, path: &CStr, how: libc::c_int) -> io::Result<Identity> {
+    // SAFETY: statx reads a live C string and writes to a live struct.
+    let (done, found) = unsafe {
+        let mut found = std::mem::zeroed::<libc::statx>();
+        let asked = libc::STATX_INO | libc::STATX_BTIME;
+        (libc::statx(folder, path.as_ptr(), how, asked, &mut found), found)
+    };
+    os(done)?;
+    let born = found.stx_mask & libc::STATX_BTIME != 0;
+    let nanos = found.stx_btime.tv_sec.cast_unsigned() * 1_000_000_000 + u64::from(found.stx_btime.tv_nsec);
+    Ok(Identity {
+        device: libc::makedev(found.stx_dev_major, found.stx_dev_minor),
+        inode: found.stx_ino,
+        born: born.then_some(nanos),
+    })
+}
+
+fn identity(file: &File) -> io::Result<Identity> {
+    stat(file.as_raw_fd(), c"", libc::AT_EMPTY_PATH)
 }
 
 enum Source {
