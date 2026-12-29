@@ -26,20 +26,11 @@ if [ -z "${SITE:-}" ]; then
 fi
 [ -e /dev/kvm ] || { echo "there is no /dev/kvm: the server was made without nested virtualization" >&2; exit 1; }
 
-say "Tools"
-sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-    caddy curl gcc jq musl-tools openssh-server python3 $(command -v docker >/dev/null || echo docker.io) >/dev/null
+"$repo/live/build.sh"
 # Its default page would take the ports before our own is there.
 [ -e /etc/forklore/live.env ] || sudo systemctl stop caddy
-if ! command -v cargo >/dev/null && [ ! -x ~/.cargo/bin/cargo ]; then
-    curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal
-fi
-export PATH=$HOME/.cargo/bin:$PATH
 
-say "Forklore"
-rustup target add x86_64-unknown-linux-musl
-(cd "$repo" && cargo build --release --locked --target x86_64-unknown-linux-musl -p forklore)
+say "The program"
 program=$repo/target/x86_64-unknown-linux-musl/release/forklore
 sudo install -m 755 "$program" /usr/local/bin/forklore
 

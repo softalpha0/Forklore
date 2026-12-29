@@ -180,15 +180,29 @@ The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the f
 
 **Use a spare server. virtax has no uninstall command**, and installing it adds a kernel module, services and network settings to the server.
 
-1. Install virtax: [virtax on one server](https://docs.virtax.dev/setup/install/one-server). We tested **virtax 0.1.25** on x86-64, and no other version.
-2. Build Forklore, one static program:
+[`live/install.sh`](live/install.sh) does all of the steps below on one new server, and adds our [live demo](live/README.md). By hand:
+
+1. Install virtax: [virtax on one server](https://docs.virtax.dev/setup/install/one-server). We tested **virtax 0.1.25** on x86-64, and no other version. On one server, `cluster.toml` must name the network card, or virtax refuses it:
+
+   ```toml
+   [cluster.worker]
+   outside = "eth0"
+   ```
+
+2. Build Forklore, one static program. You need [Rust](https://rustup.rs) and a C compiler:
 
    ```bash
-   sudo apt-get install musl-tools && rustup target add x86_64-unknown-linux-musl
+   sudo apt-get install gcc musl-tools && rustup target add x86_64-unknown-linux-musl
    ```
 
    ```bash
    cargo build --release --locked --target x86_64-unknown-linux-musl
+   ```
+
+   Put it on the server too, for the commands under [Use it](#use-it):
+
+   ```bash
+   sudo install -m 755 target/x86_64-unknown-linux-musl/release/forklore /usr/local/bin/forklore
    ```
 
 3. Put it in an image at `/bin/forklore` and push that to a registry the server reaches. [`tests/machines/services.sh`](tests/machines/services.sh) does this for the tests.
@@ -219,6 +233,8 @@ The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the f
    ```bash
    sudo install -d -m 750 -o virtax-forklore-collector -g virtax-forklore-collector /var/lib/forklore
    ```
+
+The collector listens on port 80 of `10.64.255.250`, an address inside virtax. A web server on the same host has to be given its own address: one that asks for port 80 of every address does not start.
 
 ## Use it
 
@@ -271,6 +287,7 @@ The five that matter most. [All of them](docs/LIMITS.md) are in `docs/LIMITS.md`
 | `tests/fluent-bit` | Fluent Bit's config, and its test |
 | `gates` | The feasibility checks, as they were run |
 | `demo` | The store of a real run, the page made of it, and commands to try |
+| `live` | The live demo: one script for a new server, and the story it plays |
 | `docs` | Known limits, failed runs, and the feasibility checks |
 | `evidence` | Every saved run, failures too |
 

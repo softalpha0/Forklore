@@ -17,6 +17,17 @@ permissions:
   contents: read
 
 jobs:
+  # What a new server lacks, the runner may have. So the build is also done in a bare Ubuntu 26.04.
+  bare:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 30
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq ca-certificates git sudo >/dev/null
+      - uses: actions/checkout@v4
+      - run: live/build.sh
+      - run: target/x86_64-unknown-linux-musl/release/forklore --help
+
   server:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
