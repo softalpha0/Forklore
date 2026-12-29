@@ -8,6 +8,13 @@
 
 **[See it on your own computer](#see-it-without-a-server)**, with data recorded from a real run.
 
+## Results in 30 seconds
+
+| On real virtax machines | Fluent Bit | Forklore |
+|---|---|---|
+| 20 copies of a machine with 50 unsent lines | [1,000 repeats](https://github.com/softalpha0/Forklore/actions/runs/52414920555) | [**0 repeats**](https://github.com/softalpha0/Forklore/actions/runs/52412406794) |
+| Killed while an app writes: agent, collector, power cuts | [Lines lost in 20 of 75 kills](#the-same-cases-with-fluent-bit), all of them power cuts | [**0 lines lost in 375 kills**](https://github.com/softalpha0/Forklore/actions/runs/52412406794) |
+
 [The problem](#the-problem) · [What it does](#what-it-does) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Fluent Bit](#the-same-cases-with-fluent-bit) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
 ## The problem
@@ -47,11 +54,7 @@ ok: 200 records, 200 lines, 0 proven repeats shown once, 0 uncertain
 
 ![The tree on the left, the lines of web-2 on the right, with the undone ones struck through](demo/page.png)
 
-It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52412406794): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db), for all the commands:
-
-```bash
-cargo run --release -p forklore -- tree --store demo/recorded.db
-```
+It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52412406794): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db). [`demo/README.md`](demo/README.md) has the commands to try on it.
 
 ## How it works
 
@@ -158,52 +161,16 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Collector, at any time | 25 kills | 0 | 0 | 0 | 0 | 106 |
 
 - **Where it does well:** without copies it lost and repeated nothing when it or the central one was killed, 25 times each. No copy made it lose a line.
-- **A power cut:** in 20 of 25 rounds the part it was writing was damaged on the disk. It says `format check failed` and never sends it, and its saved place in the log is already past those lines. The app writes for less than a second here, so that one part holds nearly all of its lines. In normal use it would be about the last second of them. They are still in the machine's own log. What never reached the disk is not counted, and the same goes for Forklore, whose power was cut 100 times.
+- **A power cut:** in 20 of 25 rounds the part it was writing was damaged on the disk. It says `format check failed` and never sends it, and its saved place in the log is already past those lines. The app writes for less than a second here, so that one part holds nearly all of its lines. In normal use it would be about the last second of them. They are still in the machine's own log. In the other 5 rounds no line had reached the disk yet when the power was cut, so nothing could be lost. What never reached the disk is not counted, and the same goes for Forklore, whose power was cut 100 times.
 - **The app writes on:** its last lines came 944 s after the app had ended, as a copy first has to give up on the original's connection. That took 942 to 948 s in three runs of four, and 1 s in the other. The four runs repeated 2,180, 3,685, 20,415 and 3,590 lines.
 - After a copy, every copy sends the lines that were waiting once more, and nothing tells them apart from new ones. That is what Forklore is for.
 - Forklore keeps lines twice too, where it cannot prove that they are the same. The difference is the mark.
 - Fluent Bit's lines do not say which machine they are from, so they are counted by their text. A lost and a repeated line of the same text cancel out, which is to its advantage.
 - Forklore's rows for its agent and collector are harder than Fluent Bit's: there the machine was also copied.
 
-### Failed runs
+### More
 
-Every failed run is saved too:
-
-| Run | Failed | Why |
-|---|---|---|
-| [52396374484](https://github.com/softalpha0/Forklore/actions/runs/52396374484) | 2 of 12 jobs | The test could not find the agent's process to hold it still |
-| [52401512630](https://github.com/softalpha0/Forklore/actions/runs/52401512630) | 1 of 15 jobs, twice | The test app wrote its last 100 lines to a file that was not followed |
-| [52403210311](https://github.com/softalpha0/Forklore/actions/runs/52403210311) | 2 of 15 jobs | `tree` showed a copy of a copy under the wrong machine: a fault in Forklore, fixed since. And the test had too little time to fill a disk |
-| [52405791628](https://github.com/softalpha0/Forklore/actions/runs/52405791628) | 2 of 30 jobs | `forklore undone` could not find the new machine, as virtax forgets the point: a fault in Forklore, fixed since. And 3 kills came while the machine was held still for its copy |
-| [52409621476](https://github.com/softalpha0/Forklore/actions/runs/52409621476) | 1 of 31 jobs | After 2 of 25 power cuts the test looked for the machine's report too late. Nothing was lost in the other 23 |
-| [52405791868](https://github.com/softalpha0/Forklore/actions/runs/52405791868), [52407321263](https://github.com/softalpha0/Forklore/actions/runs/52407321263) | All Fluent Bit cases | virtax did not get a sign-in for the registry with its image |
-| [52407732732](https://github.com/softalpha0/Forklore/actions/runs/52407732732) | All Fluent Bit cases | 8 of 9 were green, but all were wrong: no machine could reach the central one. Now each case first has 50 of 50 lines arrive |
-| [52408588332](https://github.com/softalpha0/Forklore/actions/runs/52408588332) | 3 Fluent Bit cases | Green, but unfair to it: we had turned its checksums on, and it threw away parts after a kill. And we did not wait for its last lines |
-| [52409468074](https://github.com/softalpha0/Forklore/actions/runs/52409468074), [52410816500](https://github.com/softalpha0/Forklore/actions/runs/52410816500), [52413118828](https://github.com/softalpha0/Forklore/actions/runs/52413118828) | Fluent Bit kill cases, cancelled | The first still had the checksums on. In all three the test waited too long for a part that is never sent |
-
-### The feasibility checks
-
-virtax 0.1.25 on GitHub's `ubuntu-24.04` runners, 28 December 2026. Every saved run, including the failed ones, is in [`evidence/`](evidence/).
-
-| Check | Result |
-|---|---|
-| 1. A simple log sender repeats lines after a copy | Yes. 50 unsent lines arrived 1,050 times from an original and 20 copies |
-| 2. A copy's first new records have fresh random numbers | Not reliably. See below |
-| 3. A guest and a host service run, and data is pulled by machine id | Yes. 27 of 27 checks in each run that reached the test |
-
-Check 2 with hooks off, runs 2 to 5:
-
-| Processors | Copies | First new record repeats the original's nonce | Longest time until the last repeat |
-|---|---|---|---|
-| 1 | 750 | 3 | 1.2 ms |
-| 2 | 750 | 592 | 87.6 ms |
-
-- Two copies once wrote 2 records each with the same nonce and the same two clock readings, to the nanosecond. Only the parent in the hash told those records apart. No record written after a copy had the same full hash as another machine's.
-- So check 2 failed as it was written. virtax's generation id was different in all 1,500 copies, and it is part of every record now. The raw records behind the two pairs are in [`evidence/run-52394409322/keep/`](evidence/run-52394409322/keep/round-05-raw.csv).
-
-Runs: [1](https://github.com/softalpha0/Forklore/actions/runs/52386553354), [2](https://github.com/softalpha0/Forklore/actions/runs/52387936600), [3](https://github.com/softalpha0/Forklore/actions/runs/52389076267), [4](https://github.com/softalpha0/Forklore/actions/runs/52390550674), [5](https://github.com/softalpha0/Forklore/actions/runs/52391649736), and [the check of the full hash](https://github.com/softalpha0/Forklore/actions/runs/52392682769). Runs 1 to 4 each have failed jobs. Most were image downloads; one in run 1 was a mistake in the test script.
-
-To total the saved runs: `python3 -B gates/scripts/report.py 52387936600 52389076267 52390550674 52391649736`
+The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the feasibility checks](docs/RESULTS.md#the-feasibility-checks) from before anything was built are in [`docs/RESULTS.md`](docs/RESULTS.md).
 
 ## Run it on your own server
 
@@ -308,7 +275,8 @@ The case from the feasibility checks where two copies wrote records with the sam
 | `tests/machines`, `tests/writer` | The tests on real machines, and their app |
 | `tests/fluent-bit` | Fluent Bit's config, and its test |
 | `gates` | The feasibility checks, as they were run |
-| `demo` | The store of a real run, and the page made of it |
+| `demo` | The store of a real run, the page made of it, and commands to try |
+| `docs` | Failed runs, and the feasibility checks |
 | `evidence` | Every saved run, failures too |
 
 ## Credits

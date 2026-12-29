@@ -4,3 +4,6 @@ CLAUDE.md
 .virtax-state
 target/
 __pycache__/
+
+# The copy that demo/README.md has you make
+/mine.db
