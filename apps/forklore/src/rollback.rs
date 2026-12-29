@@ -15,6 +15,8 @@ use crate::store::{Store, line_of};
 
 /// How long the new machine has to report before the command ends without its numbers.
 const REPORTS: Duration = Duration::from_secs(30);
+/// What virtax calls the disk a machine starts from.
+const BOOT: &str = "boot";
 
 struct Asked {
     words: Vec<String>,
@@ -84,13 +86,29 @@ fn nets(machine: &Value) -> Result<Vec<String>, Failure> {
         .collect()
 }
 
-/// The disk to start from. Machines with more disks than the boot disk are not taken on.
-fn boot_disk(point: &Value) -> Result<&str, Failure> {
-    match point["disks"].as_array().map(Vec::as_slice) {
-        Some([only]) => text(only, "disk"),
-        _ => Err("this rolls back machines with one disk only: go back with vx, \
-                  and mark it with `forklore undone OLD --by NEW`"
-            .into()),
+/// A disk of a point, and where the machine has it.
+#[derive(Debug, PartialEq, Eq)]
+struct Disk<'a> {
+    name: &'a str,
+    disk: &'a str,
+    mount_at: Option<&'a str>,
+}
+
+/// Every disk of the point, the boot disk first. A point does not say where its machine mounts a
+/// disk, so that is taken from the machine.
+fn disks<'a>(point: &'a Value, machine: &'a Value) -> Result<Vec<Disk<'a>>, Failure> {
+    let devices = || machine["shape"]["devices"].as_array().into_iter().flatten();
+    let mut disks = Vec::new();
+    for one in point["disks"].as_array().into_iter().flatten() {
+        let name = text(one, "name")?;
+        let device = devices().find(|device| device["kind"] == "block" && device["name"] == name);
+        let mount_at = device.and_then(|device| device["mount_at"].as_str());
+        disks.push(Disk { name, disk: text(one, "disk")?, mount_at });
+    }
+    disks.sort_by_key(|disk| disk.name != BOOT);
+    match disks.first() {
+        Some(first) if first.name == BOOT => Ok(disks),
+        _ => Err("vx says no boot disk of this point".into()),
     }
 }
 
@@ -122,18 +140,30 @@ pub fn rollback(args: &[String]) -> Result<i32, Failure> {
     });
 
     // All that can fail without harm comes first. Only then is the machine stopped.
-    let from = boot_disk(point)?;
+    let from = disks(point, &running)?;
     vx.run(&["point", "wait", id])?;
-    let disk = vx.ask(&["disk", "copy", from])?;
-    let disk = text(&disk, "id")?;
-    vx.run(&["disk", "wait", disk])?;
+    let mut boot = String::new();
+    let mut blocks = Vec::new();
+    for Disk { name, disk, mount_at } in from {
+        let copy = vx.ask(&["disk", "copy", disk])?;
+        let copy = text(&copy, "id")?;
+        vx.run(&["disk", "wait", copy])?;
+        if name == BOOT {
+            copy.clone_into(&mut boot);
+        } else {
+            blocks.push(format!("{name}={copy}{}", mount_at.map(|at| format!(":{at}")).unwrap_or_default()));
+        }
+    }
     if phase == "running" {
         // Not by force: its app ends, and its agent hands over the last lines.
         vx.run(&["machine", "stop", &old.id, "--wait"])?;
     }
-    let mut create = vec!["machine", "create", disk, "--point", id, "--name", &name, "--wait"];
+    let mut create = vec!["machine", "create", &boot, "--point", id, "--name", &name, "--wait"];
     for net in &nets {
         create.extend(["--net", net]);
+    }
+    for block in &blocks {
+        create.extend(["--block", block]);
     }
     let made = vx.ask(&create).map_err(|error| {
         format!("{} is stopped, and none was started from {id} in its place: {error}", old.id)
@@ -209,10 +239,21 @@ mod tests {
     }
 
     #[test]
-    fn only_a_machine_with_one_disk_is_taken_on() {
-        let one = json!({ "disks": [{ "name": "boot", "disk": "dsk_1" }] });
-        assert_eq!(boot_disk(&one).unwrap(), "dsk_1");
-        let two = json!({ "disks": [{ "name": "boot", "disk": "a" }, { "name": "data", "disk": "b" }] });
-        assert!(boot_disk(&two).is_err());
+    fn every_disk_of_the_point_is_taken_with_its_name_and_place() {
+        let machine = json!({ "shape": { "devices": [
+            { "kind": "block", "name": "boot", "disk": "old_boot" },
+            { "kind": "block", "name": "data", "disk": "old_data", "mount_at": "/data" },
+            { "kind": "block", "name": "raw", "disk": "old_raw" },
+            { "kind": "net", "name": "eth0", "network": "net_1" },
+        ] } });
+        let point = json!({ "disks": [
+            { "name": "data", "disk": "b" }, { "name": "boot", "disk": "a" }, { "name": "raw", "disk": "c" },
+        ] });
+        let disk = |name, disk, mount_at| Disk { name, disk, mount_at };
+        assert_eq!(
+            disks(&point, &machine).unwrap(),
+            [disk("boot", "a", None), disk("data", "b", Some("/data")), disk("raw", "c", None)]
+        );
+        assert!(disks(&json!({ "disks": [{ "name": "data", "disk": "b" }] }), &machine).is_err());
     }
 }

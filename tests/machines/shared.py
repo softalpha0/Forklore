@@ -67,7 +67,7 @@ def writer(source, count, pause):
     return f"/writer {count} {pause} /truth {FILE}"
 
 
-def start(cluster, name, what, files, before=""):
+def start(cluster, name, what, files, more=()):
     """A machine whose app runs once, after /start is there. Answers once its agent was heard."""
     config = json.dumps({"collector": HOST, "files": files})
     script = (
@@ -77,7 +77,7 @@ def start(cluster, name, what, files, before=""):
     made = ask(
         "machine", "create", cluster.disk(cluster.image), "--name", name, "--memory", "256M",
         "--net", f"eth0={cluster.network}", "--service", "forklore", "--service", "hold",
-        "--config", f"forklore={config}", "--command", "/bin/sh", "--command", "-c", "--command", script, "--wait",
+        "--config", f"forklore={config}", "--command", "/bin/sh", "--command", "-c", "--command", script, *more, "--wait",
     )["id"]
     run("machine", "fs", "write", made, "/writer", "--input", os.environ["WRITER"], "--mode", "755")
     until("the agent", lambda: inside(made, "test -S /run/forklore.sock && echo yes"))
