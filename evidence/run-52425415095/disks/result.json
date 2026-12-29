@@ -1,0 +1,9 @@
+{
+  "when": "disks",
+  "source": "pipe",
+  "hooks": "off",
+  "copies": 1,
+  "ok": false,
+  "error": "Failed(\"vx machine exec --no-terminal mch_416066a1c09f8ea02e84 -- sh -c grep -q ' /data ' /proc/mounts && cat /data/state: exit 1:  \")",
+  "wrong": []
+}

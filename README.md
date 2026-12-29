@@ -12,8 +12,8 @@
 
 | On real virtax machines | Fluent Bit | Forklore |
 |---|---|---|
-| 20 copies of a machine with 50 unsent lines | [1,000 repeats](https://github.com/softalpha0/Forklore/actions/runs/52414920555) | [**0 repeats**](https://github.com/softalpha0/Forklore/actions/runs/52418900444) |
-| Killed while an app writes: agent, collector, power cuts | [Lines lost in 20 of 75 kills](#the-same-cases-with-fluent-bit), all of them power cuts | [**0 lines lost in 375 kills**](https://github.com/softalpha0/Forklore/actions/runs/52418900444) |
+| 20 copies of a machine with 50 unsent lines | [1,000 repeats](https://github.com/softalpha0/Forklore/actions/runs/52414920555) | [**0 repeats**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
+| Killed while an app writes: agent, collector, power cuts | [Lines lost in 20 of 75 kills](#the-same-cases-with-fluent-bit), all of them power cuts | [**0 lines lost in 375 kills**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
 
 [The problem](#the-problem) · [What it does](#what-it-does) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Fluent Bit](#the-same-cases-with-fluent-bit) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
@@ -89,7 +89,7 @@ flowchart LR
 
 ## Results
 
-virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. Everything in the next two tables is from [one run](https://github.com/softalpha0/Forklore/actions/runs/52418900444), saved in [`evidence/run-52418900444/`](evidence/run-52418900444/).
+virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. Everything in the next two tables is from [one run](https://github.com/softalpha0/Forklore/actions/runs/52426391012), saved in [`evidence/run-52426391012/`](evidence/run-52426391012/).
 
 ### Copies, rollbacks and a full disk
 
@@ -101,25 +101,29 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Unsent lines, file | 5 | off | 350 | 350 | 0 | 0 | 0 |
 | Unread, not seen by the agent, pipe | 5 | off | 350 | 600 | 0 | 0 | 250 |
 | Unread, not seen by the agent, file | 5 | off | 350 | 600 | 0 | 0 | 250 |
-| Unread, but seen by the agent, file | 3 | off | 40,400 | 40,400 | 0 | 0 | 100 |
+| Unread, but seen by the agent, file | 3 | off | 40,400 | 40,400 | 0 | 0 | 200 |
 | Log rotated just before the copy, file | 5 | off | 300 | 350 | 0 | 0 | 250 |
-| App writes on during the copy, pipe | 5 | off | 99,335 | 99,345 | 0 | 0 | 325 |
-| App writes on during the copy, pipe | 5 | on | 98,150 | 98,180 | 0 | 0 | 284 |
-| App writes on during the copy, file | 5 | off | 92,910 | 92,920 | 0 | 0 | 1,224 |
-| App writes on during the copy, file | 5 | on | 97,010 | 97,010 | 0 | 0 | 284 |
+| Log moved into place after the copy, file | 5 | off | 350 | 600 | 0 | 0 | 250 |
+| Log replaced while no agent ran, file | 3 | off | 190 | 250 | 0 | 0 | 60 |
+| App writes on during the copy, pipe | 5 | off | 99,540 | 99,575 | 0 | 0 | 254 |
+| App writes on during the copy, pipe | 5 | on | 98,595 | 98,615 | 0 | 0 | 345 |
+| App writes on during the copy, file | 5 | off | 97,400 | 97,415 | 0 | 0 | 664 |
+| App writes on during the copy, file | 5 | on | 45,365 | 45,380 | 0 | 0 | 365 |
 | Copy of a copy of a copy, original removed | 3 | off | 200 | 200 | 0 | 0 | 0 |
 | Copy of a copy of a copy, before any agent ran | 3 | off | 250 | 250 | 0 | 0 | 0 |
 | Machine sleeps and wakes, then is copied, pipe | 2 | off | 200 | 200 | 0 | 0 | 0 |
 | All in one: rescue, copies, two rollbacks | 8 | off | 195 | 205 | 0 | 0 | 10 |
+| Rollback of a machine with two disks | 1 | off | 110 | 110 | 0 | 0 | 0 |
 | Disk nearly full, then room again, pipe | 0 | off | 20,000 | 20,000 | 0 | 0 | 0 |
 
 - "Lines stored" is higher than "Lines written" where a line was kept twice. Each time, the lines that nothing proves are marked `uncertain`.
-- The cases where the app writes on kept 0 to 30 lines twice, marked. In all earlier full runs it was 0 to 290.
+- The cases where the app writes on kept 15 to 35 lines twice, marked. In all earlier full runs it was 0 to 290.
 - In the two "not seen" cases the agent was held still, so nothing proved that the 50 waiting lines were the same in each copy. All 5 × 50 were kept and marked. The same goes for the 10 lines in the new file of the "rotated" case, which every copy has.
+- The same goes for the lines of the "moved" and "replaced" cases that were in the new file before the agent first saw it. In "replaced" the rest of the old file was found and read too.
 - In the "seen" case 91,638 repeats were proved and shown once.
 - In the full-disk case the app had to wait after 6,695 lines, with 16 MiB free. It went on once there was room, and no line was lost.
 - In the case "before any agent ran", one machine was copied before its agent could note its id. `tree` says so instead of naming a wrong parent.
-- "All in one" is the run behind [the demo](#see-it-without-a-server). It has two rollbacks, one by `forklore rollback` and one by hand. Exactly the 15 and 5 lines written after the point were marked `undone`.
+- "All in one" is the case behind [the demo](#see-it-without-a-server). It has two rollbacks, one by `forklore rollback` and one by hand. Exactly the 15 and 5 lines written after the point were marked `undone`.
 
 ### Kills
 
@@ -136,12 +140,12 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Collector, while lines are stored | 25 | 50,000 | 50,000 | 0 | 0 | 0 |
 | Collector, before it confirms | 25 | 50,000 | 50,000 | 0 | 0 | 0 |
 | Collector, after it confirmed | 25 | 50,000 | 50,000 | 0 | 0 | 0 |
-| Agent, at any time | 25 | 71,257 | 83,233 | 0 | 0 | 18,382 |
-| Collector, at any time | 25 | 72,836 | 73,122 | 0 | 0 | 1,339 |
-| Machine, power cut at any time | 100 | 114,770 | 114,770 | 0 | 0 | 0 |
+| Agent, at any time | 25 | 79,183 | 85,265 | 0 | 0 | 15,836 |
+| Collector, at any time | 25 | 79,780 | 79,914 | 0 | 0 | 1,215 |
+| Machine, power cut at any time | 100 | 95,621 | 95,621 | 0 | 0 | 0 |
 
 - In the nine "before" and "after" rows, the program dies at that exact place in its code.
-- In the two other rows with the agent and the collector, the machine is also copied, before or after the kill. While the agent is down nothing can prove a waiting line, so 11,976 lines were kept twice there, marked.
+- In the two other rows with the agent and the collector, the machine is also copied, before or after the kill. While the agent is down nothing can prove a waiting line, so 6,082 lines were kept twice there, marked.
 - After a power cut, "lost" means: in the log on the machine's disk, and not in the store. What was only in the machine's memory is gone, and no tool can bring it back.
 
 ### The same cases with Fluent Bit
@@ -154,11 +158,11 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 | Unsent lines | 20 copies | 0 | 1,000 | 0 | 0 | 0 |
 | Unread lines | 5 copies | 0 | 250 | 0 | 0 | 250 |
 | Log rotated just before the copy | 5 copies | 0 | 50 | 0 | 0 | 50 |
-| App writes on during the copy | 5 copies | 0 | 3,590 | 0 | 0 | 10 |
+| App writes on during the copy | 5 copies | 0 | 3,590 | 0 | 0 | 15 |
 | Copy of a copy of a copy, original removed | 3 copies | 0 | 100 | 0 | 0 | 0 |
-| Agent, at any time | 25 kills | 0 | 0 | 0 | 0 | 11,976 |
+| Agent, at any time | 25 kills | 0 | 0 | 0 | 0 | 6,082 |
 | Machine, power cut at any time | 25 kills | 30,723 | 0 | 0 | 0 | 0 |
-| Collector, at any time | 25 kills | 0 | 0 | 0 | 0 | 286 |
+| Collector, at any time | 25 kills | 0 | 0 | 0 | 0 | 134 |
 
 - **Where it does well:** without copies it lost and repeated nothing when it or the central one was killed, 25 times each. No copy made it lose a line.
 - **A power cut:** in 20 of 25 rounds the part it was writing was damaged on the disk. It says `format check failed` and never sends it, and its saved place in the log is already past those lines. The app writes for less than a second here, so that one part holds nearly all of its lines. In normal use it would be about the last second of them. They are still in the machine's own log. In two more runs it was 18 and 17 rounds. In the other 5 rounds of this one no line had reached the disk yet when the power was cut, so nothing could be lost. What never reached the disk is not counted, and the same goes for Forklore, whose power was cut 100 times.
