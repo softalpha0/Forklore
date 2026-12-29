@@ -47,7 +47,7 @@ ok: 200 records, 200 lines, 0 proven repeats shown once, 0 uncertain
 
 ![The tree on the left, the lines of web-2 on the right, with the undone ones struck through](demo/page.png)
 
-It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52407321252): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db), for all the commands:
+It is `forklore page` with the store of [a real run](https://github.com/softalpha0/Forklore/actions/runs/52412406794): a machine that is gone and whose copy delivered its 50 lines, 8 copies of it, and two rollbacks. The page says so at the top. The store itself is [`demo/recorded.db`](demo/recorded.db), for all the commands:
 
 ```bash
 cargo run --release -p forklore -- tree --store demo/recorded.db

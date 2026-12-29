@@ -4,7 +4,7 @@ unread-5	success	162130505915	2026-12-29T00:01:50Z	2026-12-29T00:04:27Z	https://
 unsent-20	success	162130505957	2026-12-29T00:01:56Z	2026-12-29T00:04:28Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505957
 unsent-5	success	162130505960	2026-12-29T00:01:51Z	2026-12-29T00:04:53Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505960
 levels-3	success	162130505961	2026-12-29T00:01:50Z	2026-12-29T00:04:23Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505961
-machine-0		162130505979	2026-12-29T00:01:50Z		https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505979
+machine-0	cancelled	162130505979	2026-12-29T00:01:50Z	2026-12-29T00:13:16Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505979
 busy-5	success	162130505985	2026-12-29T00:01:50Z	2026-12-29T00:04:31Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505985
-agent-0		162130505989	2026-12-29T00:01:50Z		https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505989
-central-0		162130506011	2026-12-29T00:01:55Z		https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130506011
+agent-0	success	162130505989	2026-12-29T00:01:50Z	2026-12-29T00:12:53Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130505989
+central-0	success	162130506011	2026-12-29T00:01:55Z	2026-12-29T00:11:54Z	https://github.com/softalpha0/Forklore/actions/runs/52413118828/job/162130506011
