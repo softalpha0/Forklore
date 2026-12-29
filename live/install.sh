@@ -6,21 +6,18 @@
 #
 # It can be run again. virtax has no uninstall command: use a server that has nothing else on it.
 #
-#   SITE  the page's name, which has to lead to this server. Left out, on Google Cloud: ADDRESS.sslip.io
-#   POOL  how much of the disk virtax gets for machines (40GiB)
+#   SITE  the page's name, which has to lead to this server. Left out, on AWS: ADDRESS.sslip.io
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${WORK:-$HOME/virtax}
-version=$(tr -d '[:space:]' < "$repo/gates/virtax.version")
-releases=https://storage.googleapis.com/virtax-releases
 ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-card=$(ip -4 route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
 say() { printf '\n== %s\n' "$*"; }
 
 if [ -z "${SITE:-}" ]; then
-    outside=$(curl -fsS -m 5 -H 'Metadata-Flavor: Google' \
-        http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip) ||
+    aws=http://169.254.169.254/latest
+    outside=$(curl -fsS -m 5 -H "X-aws-ec2-metadata-token: $(curl -fsS -m 5 -X PUT -H \
+        'X-aws-ec2-metadata-token-ttl-seconds: 60' $aws/api/token)" $aws/meta-data/public-ipv4) ||
         { echo "say the page's name: SITE=forklore.example.com live/install.sh" >&2; exit 1; }
     SITE=${outside//./-}.sslip.io
 fi
@@ -52,50 +49,8 @@ sudo docker build -q -t "127.0.0.1:5000/forklore:$tag" "$build" >/dev/null
 sudo docker push -q "127.0.0.1:5000/forklore:$tag" >/dev/null
 rm -r "$build"
 
-say "virtax $version"
-mkdir -p "$work/bin" ~/.ssh && chmod 700 "$work" ~/.ssh && cd "$work"
-# The installer reaches the server over ssh, from the server itself. This key opens nothing else.
-[ -f ssh-key ] || ssh-keygen -q -t ed25519 -N '' -C virtax-install -f ssh-key
-grep -qF "$(cut -d' ' -f2 ssh-key.pub)" ~/.ssh/authorized_keys 2>/dev/null ||
-    echo "from=\"$ip\" $(cat ssh-key.pub)" >> ~/.ssh/authorized_keys
-grep -q '^Host virtax-itself$' ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<T
-Host virtax-itself
-    HostName $ip
-    User $USER
-    IdentityFile $work/ssh-key
-    IdentitiesOnly yes
-    StrictHostKeyChecking accept-new
-T
-chmod 600 ~/.ssh/authorized_keys ~/.ssh/config
-ssh -o BatchMode=yes virtax-itself 'sudo -n true'
-curl -fsSL --retry 3 "$releases/install-virtax-install.sh" | VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=$work/bin sh
-curl -fsSL --retry 3 "$releases/install-vx.sh" | VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=$work/bin sh
-sudo install -m 755 bin/vx /usr/local/bin/vx
-
-# No ingress node: it would take ports 80 and 443 of this address, and here the page has them. So
-# nobody reaches the machines from the internet either.
-cat > cluster.toml <<T
-[release]
-url = "$releases"
-version = "$version"
-
-[cluster]
-ssh = "virtax-itself"
-at = "$ip"
-
-[cluster.worker]
-outside = "$card"
-
-[[control]]
-name = "ctl-0"
-
-[[worker]]
-name = "worker-0"
-
-[worker.storage.pools.local]
-file = "/var/lib/virtax/pool.img"
-size = "${POOL:-40GiB}"
-
+services=$(mktemp)
+cat > "$services" <<T
 [[cluster.host_services]]
 name = "forklore-collector"
 at = "10.64.255.250"
@@ -108,7 +63,8 @@ image = "$ip:5000/forklore:$tag"
 command = ["/bin/forklore", "agent"]
 hooks = ["before-capture", "after-start-from-point", "after-wake"]
 T
-bin/virtax-install up cluster.toml
+"$repo/live/virtax.sh" "$services"
+rm "$services"
 
 say "A place for the store"
 for _ in $(seq 60); do id virtax-forklore-collector >/dev/null 2>&1 && break; sleep 1; done
@@ -127,7 +83,7 @@ say "The story"
 sudo install -m 644 "$repo/live/story.py" /opt/forklore/story.py
 sudo install -d -m 700 /etc/forklore
 sudo install -m 600 /dev/null /etc/forklore/live.env
-printf 'VIRTAX_API=%s\nVIRTAX_API_KEY=%s\n' "$ip" "$(cat .virtax-state/api-key)" | sudo tee /etc/forklore/live.env >/dev/null
+printf 'VIRTAX_API=%s\nVIRTAX_API_KEY=%s\n' "$ip" "$(cat "$work/.virtax-state/api-key")" | sudo tee /etc/forklore/live.env >/dev/null
 # The logs of the server itself must not fill the disk either.
 sudo install -d /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=500M\n' | sudo tee /etc/systemd/journald.conf.d/forklore.conf >/dev/null

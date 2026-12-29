@@ -6,7 +6,26 @@ Each story: a shop's machine writes its log while the collector is held still. I
 
 ## What it needs
 
-A spare server with x86-64, nested virtualization, 4 processors, 16 GB of memory, 100 GB of disk and Ubuntu 26.04. **virtax has no uninstall command**, so nothing else should be on it. Only ports 22, 80 and 443 may be open to the internet. Port 7400, virtax's API, must not be.
+A spare server with x86-64, nested virtualization, 2 processors, 8 GB of memory, 60 GB of disk and Ubuntu 26.04. **virtax has no uninstall command**, so nothing else should be on it. Only ports 22, 80 and 443 may be open to the internet. Port 7400, virtax's API, must not be.
+
+## A server on AWS
+
+[`aws.sh`](aws.sh) makes one, in AWS CloudShell. First get it there:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/softalpha0/Forklore/live-server/live/aws.sh
+```
+
+| Command | What it does |
+|---|---|
+| `bash aws.sh create` | Asks for your public key and an email address, says what it will make and cost, and waits for a yes |
+| `bash aws.sh show` | Lists everything it made |
+| `bash aws.sh delete` | Lists it, waits for a yes, and deletes that alone |
+
+- It makes one `m7i-flex.large` in `us-east-1`, in a network of its own. Everything is tagged `project=forklore`, and `show` and `delete` look for that tag only.
+- The server switches itself off on 18 January 2027 at 12:00 UTC. It is stopped then, not deleted, and nothing starts it again. Its disk goes on costing until `delete`.
+- A budget mails at $30 and at $55. AWS counts costs a few times a day, so a mail can be hours late. It counts the whole account from the day it was made, before credits.
+- After a stop and a start the server has another address. Then run `live/install.sh` again.
 
 ## Install it
 
@@ -16,11 +35,19 @@ On the server, as a user who may use `sudo` without a password:
 git clone https://github.com/softalpha0/Forklore.git && cd Forklore
 ```
 
+virtax's guide asks for a metal server on AWS. So first see whether virtax installs, and whether one machine copies. It ends with PASSED or FAILED:
+
+```bash
+live/check.sh
+```
+
+Then the demo:
+
 ```bash
 live/install.sh
 ```
 
-It ends with the page's address. On Google Cloud that is `ADDRESS.sslip.io`, a public service that leads such names to the address in them. For a name of your own, let it lead to the server first, then:
+It ends with the page's address. On AWS that is `ADDRESS.sslip.io`, a public service that leads such names to the address in them. For a name of your own, let it lead to the server first, then:
 
 ```bash
 SITE=forklore.example.com live/install.sh
@@ -36,7 +63,7 @@ SITE=forklore.example.com live/install.sh
 
 - Every story first removes the machines, points, disks and store of the one before.
 - A story that fails leaves the page as it was, and the next one starts afresh.
-- With less than 10 GiB free, none is played.
+- With less than 22 GiB free, none is played.
 - To stop: `sudo systemctl disable --now forklore-story.timer`.
 
 ## What is different from a normal cluster

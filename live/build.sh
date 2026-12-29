@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 echo "== Tools"
 sudo apt-get update -qq
+# shellcheck disable=SC2046  # no word where Docker is there already
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
     build-essential caddy curl jq musl-tools openssh-server python3 $(command -v docker >/dev/null || echo docker.io) >/dev/null
 export PATH=$HOME/.cargo/bin:$PATH

@@ -32,8 +32,8 @@ IMAGES = [
     "docker.io/library/alpine:3.20",
     "public.ecr.aws/docker/library/alpine:3.20",
 ]
-#: A story is not begun with less free than this.
-FREE = 10 << 30
+#: A story is not begun with less free than this. virtax itself lets writes wait below 20 GiB.
+FREE = 22 << 30
 #: The shop's app: it writes the lines it is given, one after another, and then waits for more.
 APP = (
     "while :; do if [ -e /lines ]; then mv /lines /now; while read -r line; do echo \"$line\"; sleep 0.0$((RANDOM % 9)); "
@@ -205,7 +205,7 @@ def has(machine, many):
 def tell(network, image):
     orders = Orders()
     shop = ask(
-        "machine", "create", disk_of(image), "--name", "shop", "--memory", "256M", "--net", f"eth0={network}",
+        "machine", "create", disk_of(image), "--name", "shop", "--memory", "128M", "--net", f"eth0={network}",
         # The machines reach the collector, and nothing outside this server.
         "--egress", "eth0=none", "--service", "forklore", "--config", "forklore=" + json.dumps({"collector": HOST, "files": []}),
         "--command", "/bin/sh", "--command", "-c", "--command",
