@@ -68,7 +68,12 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
 .split::after { content: ""; flex: 1; border-top: 1px dashed var(--soft); }
 .own { --c: var(--own); } .inherited { --c: var(--inherited); } .rescued { --c: var(--rescued); }
 .undone { --c: var(--undone); } .uncertain { --c: var(--uncertain); }
-#more { margin: 10px 20px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 5px; font: 13px system-ui, sans-serif; }
+.long .body { max-height: 16em; overflow: auto; }
+#pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#pages[hidden] { display: none; }
+#pages button { padding: 3px 10px; min-height: 28px; border: 1px solid var(--rule); border-radius: 5px; color: var(--ink); }
+#pages button:disabled { color: var(--soft); opacity: .5; cursor: default; }
+#where { margin-left: 6px; }
 .none { padding: 20px; color: var(--soft); font: 14px system-ui, sans-serif; }
 @media (max-width: 760px) {
   body { height: auto; }
@@ -94,17 +99,26 @@ section { min-width: 0; min-height: 0; display: flex; flex-direction: column; ba
       <h2 id="title"></h2>
       <p id="from"></p>
       <div id="kinds" role="group" aria-label="Which lines are shown"></div>
+      <div id="pages" role="group" aria-label="Which part of them" hidden>
+        <button id="first">First</button><button id="back">Previous</button><button id="next">Next</button><button id="last">Last</button>
+        <span id="where" role="status"></span>
+      </div>
     </div>
     <div id="log" tabindex="0" aria-label="Lines"></div>
   </section>
 </main>
-<script type="application/json" id="data">{"machines":[{"head":196,"heard":true,"id":"mch_0189be9e3924681fcf34","lines":15,"missed":false,"name":"web-4","parent":7},{"head":119,"heard":true,"id":"mch_08cab213f1782ab18947","lines":10,"missed":false,"name":"web-7","parent":7},{"head":109,"heard":true,"id":"mch_0b4ae446d7ad1775216b","lines":10,"missed":false,"name":"web-6","parent":7},{"head":129,"heard":true,"id":"mch_1168d9aa38df0ae6b0ef","lines":10,"missed":false,"name":"web-8","parent":7},{"head":144,"heard":true,"id":"mch_1abd71c94b503247b8ba","lines":10,"missed":false,"name":"web-1-a","parent":6},{"head":204,"heard":true,"id":"mch_2ce494078bd49821a536","lines":8,"missed":false,"name":"web-4-back","parent":0},{"head":134,"heard":true,"id":"mch_6f2587fc500f15ecffff","lines":15,"missed":false,"name":"web-1","parent":7},{"head":null,"heard":true,"id":"mch_71b5bbf178ad080409f6","lines":50,"missed":false,"name":"shop","parent":null},{"head":181,"heard":true,"id":"mch_792369616ec37c9cfb4d","lines":20,"missed":false,"name":"web-3","parent":7},{"head":159,"heard":true,"id":"mch_ac415f83c79714f2cfe2","lines":25,"missed":false,"name":"web-2","parent":7},{"head":99,"heard":true,"id":"mch_aecd5bd6a74d61e23004","lines":10,"missed":false,"name":"web-5","parent":7},{"head":191,"heard":true,"id":"mch_cdefd55392bf084d7864","lines":10,"missed":false,"name":"web-3-a","parent":8},{"head":171,"heard":true,"id":"mch_fadfa56790f19f5ae991","lines":12,"missed":false,"name":"web-2-back","parent":9}],"recorded":{"about":"A test app on 13 machines of virtax 0.1.25, on a GitHub runner, with every hook off.","run":"https://github.com/softalpha0/Forklore/actions/runs/52418900444"},"records":[{"author":7,"body":"order 1041 placed: 2 items, 138.37 EUR","by":6,"line":null,"parent":null,"stream":"stdout","time":1798505519018,"uncertain":[],"undone":false},{"author":7,"body":"order 1041 paid by card","by":6,"line":null,"parent":0,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1041 packed, 1.1 kg","by":6,"line":null,"parent":1,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"price of item 628 changed to 13.90 EUR","by":6,"line":null,"parent":2,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1042 placed: 5 items, 148.10 EUR","by":6,"line":null,"parent":3,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1041 shipped to Turin","by":6,"line":null,"parent":4,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"payment for order 1042 declined: card expired","by":6,"line":null,"parent":5,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1043 placed: 5 items, 52.63 EUR","by":6,"line":null,"parent":6,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1043 paid by invoice","by":6,"line":null,"parent":7,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1043 packed, 5.5 kg","by":6,"line":null,"parent":8,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1043 shipped to Lagos","by":6,"line":null,"parent":9,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1044 placed: 5 items, 29.57 EUR","by":6,"line":null,"parent":10,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1044 paid by card","by":6,"line":null,"parent":11,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1044 packed, 8.1 kg","by":6,"line":null,"parent":12,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1045 placed: 2 items, 67.90 EUR","by":6,"line":null,"parent":13,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1046 placed: 4 items, 121.55 EUR","by":6,"line":null,"parent":14,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1044 shipped to Lagos","by":6,"line":null,"parent":15,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1045 paid by card","by":6,"line":null,"parent":16,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1047 placed: 4 items, 147.18 EUR","by":6,"line":null,"parent":17,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1047 paid by card","by":6,"line":null,"parent":18,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1046 paid by bank transfer","by":6,"line":null,"parent":19,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1047 packed, 8.7 kg","by":6,"line":null,"parent":20,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1045 packed, 1.2 kg","by":6,"line":null,"parent":21,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1046 packed, 3.8 kg","by":6,"line":null,"parent":22,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1047 shipped to Berlin","by":6,"line":null,"parent":23,"stream":"stdout","time":1798505519019,"uncertain":[],"undone":false},{"author":7,"body":"order 1547 not found","by":6,"line":null,"parent":24,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1046 shipped to Vienna","by":6,"line":null,"parent":25,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1048 placed: 4 items, 122.70 EUR","by":6,"line":null,"parent":26,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1049 placed: 1 item, 170.77 EUR","by":6,"line":null,"parent":27,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1050 placed: 2 items, 139.38 EUR","by":6,"line":null,"parent":28,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1051 placed: 4 items, 100.04 EUR","by":6,"line":null,"parent":29,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1050 paid by bank transfer","by":6,"line":null,"parent":30,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1050 packed, 6.5 kg","by":6,"line":null,"parent":31,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"payment for order 1048 declined: card expired","by":6,"line":null,"parent":32,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1052 placed: 2 items, 12.95 EUR","by":6,"line":null,"parent":33,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1053 placed: 1 item, 56.73 EUR","by":6,"line":null,"parent":34,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1050 shipped to Berlin","by":6,"line":null,"parent":35,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1045 shipped to Vienna","by":6,"line":null,"parent":36,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1053 paid by bank transfer","by":6,"line":null,"parent":37,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1054 placed: 4 items, 140.21 EUR","by":6,"line":null,"parent":38,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1053 packed, 7.0 kg","by":6,"line":null,"parent":39,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1055 placed: 3 items, 26.22 EUR","by":6,"line":null,"parent":40,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1056 placed: 1 item, 128.14 EUR","by":6,"line":null,"parent":41,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1057 placed: 4 items, 57.67 EUR","by":6,"line":null,"parent":42,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1058 placed: 1 item, 46.79 EUR","by":6,"line":null,"parent":43,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1049 paid by card","by":6,"line":null,"parent":44,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1052 paid by bank transfer","by":6,"line":null,"parent":45,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1049 packed, 2.9 kg","by":6,"line":null,"parent":46,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1059 placed: 5 items, 127.53 EUR","by":6,"line":null,"parent":47,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":7,"body":"order 1052 packed, 7.7 kg","by":6,"line":null,"parent":48,"stream":"stdout","time":1798505519030,"uncertain":[],"undone":false},{"author":6,"body":"order 1049 shipped to Turin","by":6,"line":null,"parent":49,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1053 shipped to Lisbon","by":6,"line":null,"parent":50,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1052 shipped to Lagos","by":6,"line":null,"parent":51,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1060 placed: 2 items, 173.72 EUR","by":6,"line":null,"parent":52,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1054 paid by card","by":6,"line":null,"parent":53,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1054 packed, 2.6 kg","by":6,"line":null,"parent":54,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1061 placed: 4 items, 125.51 EUR","by":6,"line":null,"parent":55,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1062 placed: 3 items, 72.45 EUR","by":6,"line":null,"parent":56,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1055 paid by card","by":6,"line":null,"parent":57,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":6,"body":"order 1063 placed: 2 items, 42.47 EUR","by":6,"line":null,"parent":58,"stream":"stdout","time":1798505523279,"uncertain":[],"undone":false},{"author":9,"body":"order 1049 shipped to Turin","by":9,"line":null,"parent":49,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1053 shipped to Lisbon","by":9,"line":null,"parent":60,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1052 shipped to Lagos","by":9,"line":null,"parent":61,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1060 placed: 2 items, 173.72 EUR","by":9,"line":null,"parent":62,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1054 paid by card","by":9,"line":null,"parent":63,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1054 packed, 2.6 kg","by":9,"line":null,"parent":64,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1061 placed: 4 items, 125.51 EUR","by":9,"line":null,"parent":65,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1062 placed: 3 items, 72.45 EUR","by":9,"line":null,"parent":66,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1055 paid by card","by":9,"line":null,"parent":67,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":9,"body":"order 1063 placed: 2 items, 42.47 EUR","by":9,"line":null,"parent":68,"stream":"stdout","time":1798505523325,"uncertain":[],"undone":false},{"author":8,"body":"order 1049 shipped to Turin","by":8,"line":null,"parent":49,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1053 shipped to Lisbon","by":8,"line":null,"parent":70,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1052 shipped to Lagos","by":8,"line":null,"parent":71,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1060 placed: 2 items, 173.72 EUR","by":8,"line":null,"parent":72,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1054 paid by card","by":8,"line":null,"parent":73,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1054 packed, 2.6 kg","by":8,"line":null,"parent":74,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1061 placed: 4 items, 125.51 EUR","by":8,"line":null,"parent":75,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1062 placed: 3 items, 72.45 EUR","by":8,"line":null,"parent":76,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1055 paid by card","by":8,"line":null,"parent":77,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":8,"body":"order 1063 placed: 2 items, 42.47 EUR","by":8,"line":null,"parent":78,"stream":"stdout","time":1798505523382,"uncertain":[],"undone":false},{"author":0,"body":"order 1049 shipped to Turin","by":0,"line":null,"parent":49,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1053 shipped to Lisbon","by":0,"line":null,"parent":80,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1052 shipped to Lagos","by":0,"line":null,"parent":81,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1060 placed: 2 items, 173.72 EUR","by":0,"line":null,"parent":82,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1054 paid by card","by":0,"line":null,"parent":83,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1054 packed, 2.6 kg","by":0,"line":null,"parent":84,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1061 placed: 4 items, 125.51 EUR","by":0,"line":null,"parent":85,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1062 placed: 3 items, 72.45 EUR","by":0,"line":null,"parent":86,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1055 paid by card","by":0,"line":null,"parent":87,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":0,"body":"order 1063 placed: 2 items, 42.47 EUR","by":0,"line":null,"parent":88,"stream":"stdout","time":1798505523436,"uncertain":[],"undone":false},{"author":10,"body":"order 1049 shipped to Turin","by":10,"line":null,"parent":49,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1053 shipped to Lisbon","by":10,"line":null,"parent":90,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1052 shipped to Lagos","by":10,"line":null,"parent":91,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1060 placed: 2 items, 173.72 EUR","by":10,"line":null,"parent":92,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1054 paid by card","by":10,"line":null,"parent":93,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1054 packed, 2.6 kg","by":10,"line":null,"parent":94,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1061 placed: 4 items, 125.51 EUR","by":10,"line":null,"parent":95,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1062 placed: 3 items, 72.45 EUR","by":10,"line":null,"parent":96,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1055 paid by card","by":10,"line":null,"parent":97,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":10,"body":"order 1063 placed: 2 items, 42.47 EUR","by":10,"line":null,"parent":98,"stream":"stdout","time":1798505523488,"uncertain":[],"undone":false},{"author":2,"body":"order 1049 shipped to Turin","by":2,"line":null,"parent":49,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1053 shipped to Lisbon","by":2,"line":null,"parent":100,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1052 shipped to Lagos","by":2,"line":null,"parent":101,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1060 placed: 2 items, 173.72 EUR","by":2,"line":null,"parent":102,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1054 paid by card","by":2,"line":null,"parent":103,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1054 packed, 2.6 kg","by":2,"line":null,"parent":104,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1061 placed: 4 items, 125.51 EUR","by":2,"line":null,"parent":105,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1062 placed: 3 items, 72.45 EUR","by":2,"line":null,"parent":106,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1055 paid by card","by":2,"line":null,"parent":107,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":2,"body":"order 1063 placed: 2 items, 42.47 EUR","by":2,"line":null,"parent":108,"stream":"stdout","time":1798505523541,"uncertain":[],"undone":false},{"author":1,"body":"order 1049 shipped to Turin","by":1,"line":null,"parent":49,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1053 shipped to Lisbon","by":1,"line":null,"parent":110,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1052 shipped to Lagos","by":1,"line":null,"parent":111,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1060 placed: 2 items, 173.72 EUR","by":1,"line":null,"parent":112,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1054 paid by card","by":1,"line":null,"parent":113,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1054 packed, 2.6 kg","by":1,"line":null,"parent":114,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1061 placed: 4 items, 125.51 EUR","by":1,"line":null,"parent":115,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1062 placed: 3 items, 72.45 EUR","by":1,"line":null,"parent":116,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1055 paid by card","by":1,"line":null,"parent":117,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":1,"body":"order 1063 placed: 2 items, 42.47 EUR","by":1,"line":null,"parent":118,"stream":"stdout","time":1798505523558,"uncertain":[],"undone":false},{"author":3,"body":"order 1049 shipped to Turin","by":3,"line":null,"parent":49,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1053 shipped to Lisbon","by":3,"line":null,"parent":120,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1052 shipped to Lagos","by":3,"line":null,"parent":121,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1060 placed: 2 items, 173.72 EUR","by":3,"line":null,"parent":122,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1054 paid by card","by":3,"line":null,"parent":123,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1054 packed, 2.6 kg","by":3,"line":null,"parent":124,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1061 placed: 4 items, 125.51 EUR","by":3,"line":null,"parent":125,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1062 placed: 3 items, 72.45 EUR","by":3,"line":null,"parent":126,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1055 paid by card","by":3,"line":null,"parent":127,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":3,"body":"order 1063 placed: 2 items, 42.47 EUR","by":3,"line":null,"parent":128,"stream":"stdout","time":1798505523677,"uncertain":[],"undone":false},{"author":6,"body":"order 1064 placed: 4 items, 9.62 EUR","by":6,"line":null,"parent":59,"stream":"stdout","time":1798505524056,"uncertain":[],"undone":false},{"author":6,"body":"order 1051 paid by card","by":6,"line":null,"parent":130,"stream":"stdout","time":1798505524056,"uncertain":[],"undone":false},{"author":6,"body":"order 1065 placed: 4 items, 74.31 EUR","by":6,"line":null,"parent":131,"stream":"stdout","time":1798505524057,"uncertain":[],"undone":false},{"author":6,"body":"order 1055 packed, 0.2 kg","by":6,"line":null,"parent":132,"stream":"stdout","time":1798505524057,"uncertain":[],"undone":false},{"author":6,"body":"price of item 674 changed to 56.90 EUR","by":6,"line":null,"parent":133,"stream":"stdout","time":1798505524057,"uncertain":[],"undone":false},{"author":4,"body":"order 1064 placed: 4 items, 9.62 EUR","by":4,"line":null,"parent":59,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1051 paid by card","by":4,"line":null,"parent":135,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1065 placed: 4 items, 74.31 EUR","by":4,"line":null,"parent":136,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1055 packed, 0.2 kg","by":4,"line":null,"parent":137,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"price of item 674 changed to 56.90 EUR","by":4,"line":null,"parent":138,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1051 packed, 5.7 kg","by":4,"line":null,"parent":139,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1054 shipped to Berlin","by":4,"line":null,"parent":140,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1051 shipped to Turin","by":4,"line":null,"parent":141,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1066 placed: 4 items, 56.89 EUR","by":4,"line":null,"parent":142,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":4,"body":"order 1067 placed: 5 items, 51.92 EUR","by":4,"line":null,"parent":143,"stream":"stdout","time":1798505524147,"uncertain":[],"undone":false},{"author":9,"body":"order 1064 placed: 4 items, 9.62 EUR","by":9,"line":null,"parent":69,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1051 paid by card","by":9,"line":null,"parent":145,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1065 placed: 4 items, 74.31 EUR","by":9,"line":null,"parent":146,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1055 packed, 0.2 kg","by":9,"line":null,"parent":147,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"price of item 674 changed to 56.90 EUR","by":9,"line":null,"parent":148,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1051 packed, 5.7 kg","by":9,"line":null,"parent":149,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1054 shipped to Berlin","by":9,"line":null,"parent":150,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1051 shipped to Turin","by":9,"line":null,"parent":151,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1066 placed: 4 items, 56.89 EUR","by":9,"line":null,"parent":152,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1067 placed: 5 items, 51.92 EUR","by":9,"line":null,"parent":153,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1055 shipped to Vienna","by":9,"line":null,"parent":154,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1057 paid by invoice","by":9,"line":null,"parent":155,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1057 packed, 4.6 kg","by":9,"line":null,"parent":156,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"cart 7399 left without an order","by":9,"line":null,"parent":157,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":9,"body":"order 1058 paid by bank transfer","by":9,"line":null,"parent":158,"stream":"stdout","time":1798505524396,"uncertain":[],"undone":true},{"author":12,"body":"order 1064 placed: 4 items, 9.62 EUR","by":12,"line":null,"parent":69,"stream":"stdout","time":1798505535008,"uncertain":[],"undone":false},{"author":12,"body":"order 1051 paid by card","by":12,"line":null,"parent":160,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1065 placed: 4 items, 74.31 EUR","by":12,"line":null,"parent":161,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1055 packed, 0.2 kg","by":12,"line":null,"parent":162,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"price of item 674 changed to 56.90 EUR","by":12,"line":null,"parent":163,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1051 packed, 5.7 kg","by":12,"line":null,"parent":164,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1054 shipped to Berlin","by":12,"line":null,"parent":165,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1051 shipped to Turin","by":12,"line":null,"parent":166,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1066 placed: 4 items, 56.89 EUR","by":12,"line":null,"parent":167,"stream":"stdout","time":1798505535009,"uncertain":[],"undone":false},{"author":12,"body":"order 1067 placed: 5 items, 51.92 EUR","by":12,"line":null,"parent":168,"stream":"stdout","time":1798505535012,"uncertain":[],"undone":false},{"author":12,"body":"order 1055 shipped to Vienna","by":12,"line":null,"parent":169,"stream":"stdout","time":1798505535012,"uncertain":[],"undone":false},{"author":12,"body":"order 1057 paid by invoice","by":12,"line":null,"parent":170,"stream":"stdout","time":1798505535012,"uncertain":[],"undone":false},{"author":8,"body":"order 1064 placed: 4 items, 9.62 EUR","by":8,"line":null,"parent":79,"stream":"stdout","time":1798505535722,"uncertain":[],"undone":false},{"author":8,"body":"order 1051 paid by card","by":8,"line":null,"parent":172,"stream":"stdout","time":1798505535722,"uncertain":[],"undone":false},{"author":8,"body":"order 1065 placed: 4 items, 74.31 EUR","by":8,"line":null,"parent":173,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"order 1055 packed, 0.2 kg","by":8,"line":null,"parent":174,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"price of item 674 changed to 56.90 EUR","by":8,"line":null,"parent":175,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"order 1051 packed, 5.7 kg","by":8,"line":null,"parent":176,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"order 1054 shipped to Berlin","by":8,"line":null,"parent":177,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"order 1051 shipped to Turin","by":8,"line":null,"parent":178,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"order 1066 placed: 4 items, 56.89 EUR","by":8,"line":null,"parent":179,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":8,"body":"order 1067 placed: 5 items, 51.92 EUR","by":8,"line":null,"parent":180,"stream":"stdout","time":1798505535723,"uncertain":[],"undone":false},{"author":11,"body":"order 1064 placed: 4 items, 9.62 EUR","by":11,"line":null,"parent":79,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1051 paid by card","by":11,"line":null,"parent":182,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1065 placed: 4 items, 74.31 EUR","by":11,"line":null,"parent":183,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1055 packed, 0.2 kg","by":11,"line":null,"parent":184,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"price of item 674 changed to 56.90 EUR","by":11,"line":null,"parent":185,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1051 packed, 5.7 kg","by":11,"line":null,"parent":186,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1054 shipped to Berlin","by":11,"line":null,"parent":187,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1051 shipped to Turin","by":11,"line":null,"parent":188,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1066 placed: 4 items, 56.89 EUR","by":11,"line":null,"parent":189,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":11,"body":"order 1067 placed: 5 items, 51.92 EUR","by":11,"line":null,"parent":190,"stream":"stdout","time":1798505535818,"uncertain":["may have been written before the copy"],"undone":false},{"author":0,"body":"order 1064 placed: 4 items, 9.62 EUR","by":0,"line":null,"parent":89,"stream":"stdout","time":1798505536295,"uncertain":[],"undone":true},{"author":0,"body":"order 1051 paid by card","by":0,"line":null,"parent":192,"stream":"stdout","time":1798505536295,"uncertain":[],"undone":true},{"author":0,"body":"order 1065 placed: 4 items, 74.31 EUR","by":0,"line":null,"parent":193,"stream":"stdout","time":1798505536296,"uncertain":[],"undone":true},{"author":0,"body":"order 1055 packed, 0.2 kg","by":0,"line":null,"parent":194,"stream":"stdout","time":1798505536296,"uncertain":[],"undone":true},{"author":0,"body":"price of item 674 changed to 56.90 EUR","by":0,"line":null,"parent":195,"stream":"stdout","time":1798505536296,"uncertain":[],"undone":true},{"author":5,"body":"order 1064 placed: 4 items, 9.62 EUR","by":5,"line":null,"parent":89,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"order 1051 paid by card","by":5,"line":null,"parent":197,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"order 1065 placed: 4 items, 74.31 EUR","by":5,"line":null,"parent":198,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"order 1055 packed, 0.2 kg","by":5,"line":null,"parent":199,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"price of item 674 changed to 56.90 EUR","by":5,"line":null,"parent":200,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"order 1051 packed, 5.7 kg","by":5,"line":null,"parent":201,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"order 1054 shipped to Berlin","by":5,"line":null,"parent":202,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false},{"author":5,"body":"order 1051 shipped to Turin","by":5,"line":null,"parent":203,"stream":"stdout","time":1798505546776,"uncertain":[],"undone":false}],"rollbacks":[{"machine":9,"next":12},{"machine":0,"next":5}],"wrong":0}</script>
+<script type="application/json" id="front">{"doubts":["copied while the line was taken","the generation id could not be read","may have been written before the copy",null,null,null,null,null],"lines":205,"machines":[{"empty":false,"heard":true,"id":"mch_0189be9e3924681fcf34","lines":15,"missed":false,"name":"web-4","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_08cab213f1782ab18947","lines":10,"missed":false,"name":"web-7","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_0b4ae446d7ad1775216b","lines":10,"missed":false,"name":"web-6","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_1168d9aa38df0ae6b0ef","lines":10,"missed":false,"name":"web-8","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_1abd71c94b503247b8ba","lines":10,"missed":false,"name":"web-1-a","parent":6,"sent":true},{"empty":false,"heard":true,"id":"mch_2ce494078bd49821a536","lines":8,"missed":false,"name":"web-4-back","parent":0,"sent":true},{"empty":false,"heard":true,"id":"mch_6f2587fc500f15ecffff","lines":15,"missed":false,"name":"web-1","parent":7,"sent":true},{"empty":true,"heard":true,"id":"mch_71b5bbf178ad080409f6","lines":50,"missed":false,"name":"shop","parent":null,"sent":false},{"empty":false,"heard":true,"id":"mch_792369616ec37c9cfb4d","lines":20,"missed":false,"name":"web-3","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_ac415f83c79714f2cfe2","lines":25,"missed":false,"name":"web-2","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_aecd5bd6a74d61e23004","lines":10,"missed":false,"name":"web-5","parent":7,"sent":true},{"empty":false,"heard":true,"id":"mch_cdefd55392bf084d7864","lines":10,"missed":false,"name":"web-3-a","parent":8,"sent":true},{"empty":false,"heard":true,"id":"mch_fadfa56790f19f5ae991","lines":12,"missed":false,"name":"web-2-back","parent":9,"sent":true}],"parts":[0],"recorded":{"about":"A test app on 13 machines of virtax 0.1.25, on a GitHub runner, with every hook off.","run":"https://github.com/softalpha0/Forklore/actions/runs/52418900444"},"records":205,"rollbacks":[[9,12],[0,5]],"senders":[6,9,8,0,10,2,1,3,4,12,11,5],"version":1798507717274,"wrong":0}</script>
 <script>
 "use strict";
-const KINDS = {
-  own: "Own", inherited: "Inherited", rescued: "Delivered by a copy", undone: "Undone", uncertain: "Uncertain",
-};
+// In the order of the numbers the lines come with.
+const KINDS = [
+  ["own", "Own"], ["inherited", "Inherited"], ["rescued", "Delivered by a copy"], ["uncertain", "Uncertain"], ["undone", "Undone"],
+];
+const SHOWN = [0, 1, 2, 4, 3];
+const [OWN, INHERITED, RESCUED, UNCERTAIN, UNDONE] = [0, 1, 2, 3, 4];
+/** So many lines are on the screen at once, and so many parts of the text are kept. */
 const MOST = 1500;
+const KEPT = 40;
 const el = (tag, name, text) => {
   const made = document.createElement(tag);
   if (name) made.className = name;
@@ -112,38 +126,80 @@ const el = (tag, name, text) => {
   return made;
 };
 const by = (id) => document.getElementById(id);
-const many = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+const count = (n) => n.toLocaleString("en");
+const many = (n, word) => `${count(n)} ${word}${n === 1 ? "" : "s"}`;
+const served = location.protocol.startsWith("http");
 const hidden = new Set();
-let data = JSON.parse(by("data").textContent);
+let front = JSON.parse(by("front").textContent);
 let picked = null;
-let shown = MOST;
+let from = 0;
+let view = { of: "", runs: [] };
+const parts = new Map();
 
-const nameOf = (at) => (at === null ? "unknown machine" : data.machines[at].name || data.machines[at].id);
+const nameOf = (at) => (at === null ? "unknown machine" : front.machines[at].name || front.machines[at].id);
 
-// A machine's history: from its last record back, parent by parent.
-function historyOf(at) {
-  if (at === null) return data.records.filter((one) => one.line === null);
-  const found = [];
-  for (let next = data.machines[at].head; next !== null; next = data.records[next].parent) found.push(data.records[next]);
-  return found.reverse();
+/** Served, the server is asked. In a saved file everything stands further down. */
+async function get(path, id) {
+  if (served) {
+    const answer = await fetch(path);
+    if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
+    return answer.json();
+  }
+  if (!by(id) && document.readyState === "loading") {
+    await new Promise((done) => document.addEventListener("DOMContentLoaded", done, { once: true }));
+  }
+  return JSON.parse(by(id).textContent);
 }
 
-// The record that stands for a line knows who delivered it first, and whether it is undone.
-const first = (one) => (one.line === null ? one : data.records[one.line]);
-
-function kindOf(one, at) {
-  if (first(one).undone) return "undone";
-  if (one.uncertain.length) return "uncertain";
-  if (first(one).by !== one.author && one.author !== null) return "rescued";
-  return at === null || one.author === at ? "own" : "inherited";
+async function viewOf(at) {
+  const name = at === null ? "all" : at;
+  const of = `${front.version}/${name}`;
+  if (view.of !== of) view = { of, runs: await get(`view/${of}`, `view-${name}`) };
+  return view.runs;
 }
 
-function why(one, at) {
+/** The part a record is in: the last one that begins no later. */
+function partOf(place) {
+  let [low, high] = [0, front.parts.length];
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (front.parts[middle] <= place) low = middle; else high = middle;
+  }
+  return low;
+}
+
+async function textOf(place) {
+  const part = partOf(place);
+  const at = place - front.parts[part];
+  let rows = parts.get(part);
+  parts.delete(part);
+  // The last part grows.
+  if (!rows || rows.length <= at) rows = await get(`part/${part}`, `part-${part}`);
+  parts.set(part, rows);
+  if (parts.size > KEPT) parts.delete(parts.keys().next().value);
+  return rows[at];
+}
+
+/** A line's text, its time, who sent it and every doubt about it, from all its pieces. */
+async function lineAt(place, pieces) {
+  let [when, text, sender, doubt, [head, tail] = ["", ""]] = await textOf(place);
+  text = head + text;
+  for (const [other, letter] of pieces) {
+    const [, more, , doubts, [, end] = ["", ""]] = await textOf(other);
+    text += letter + more;
+    tail = end;
+    doubt |= doubts;
+  }
+  return { when, text: text + tail, sender: front.senders[sender], doubt, long: pieces.length > 0 };
+}
+
+function why(line, kind, author) {
   const said = [];
-  if (first(one).undone) said.push("undone");
-  if (one.uncertain.length) said.push(`uncertain: ${one.uncertain.join(", ")}`);
-  if (at !== null && one.author !== at) said.push("inherited");
-  if (one.author !== null && first(one).by !== one.author) said.push(`delivered by ${nameOf(first(one).by)}`);
+  if (kind === UNDONE) said.push("undone");
+  const doubts = front.doubts.filter((words, bit) => words && line.doubt & (1 << bit));
+  if (doubts.length) said.push(`uncertain: ${doubts.join(", ")}`);
+  if (picked !== null && author !== picked) said.push("inherited");
+  if (author !== null && line.sender !== author) said.push(`delivered by ${nameOf(line.sender)}`);
   return said.join("; ");
 }
 
@@ -151,37 +207,33 @@ function drawTree() {
   const tree = by("tree");
   const top = tree.scrollTop;
   tree.replaceChildren();
-  const item = (at, twigs, name, count) => {
+  const item = (at, twigs, name, lines) => {
     const button = el("button");
     button.setAttribute("aria-current", String(picked === at));
     const lead = el("span", "twigs");
     twigs.forEach((twig) => lead.append(el("span", `twig ${twig}`)));
-    button.append(lead, name, el("span", "count", count.toLocaleString("en")));
-    button.onclick = () => { picked = at; shown = MOST; draw(); by("log").scrollTop = 0; };
+    button.append(lead, name, el("span", "count", count(lines)));
+    button.onclick = () => { picked = at; from = 0; drawTree(); drawLog(true); };
     tree.append(button);
     return button;
   };
-  item(null, [], el("span", "name", "All machines"), data.records.filter((one) => one.line === null).length);
+  item(null, [], el("span", "name", "All machines"), front.lines);
   const children = new Map();
-  data.machines.forEach((one, at) => {
+  front.machines.forEach((one, at) => {
     if (!children.has(one.parent)) children.set(one.parent, []);
     children.get(one.parent).push(at);
   });
-  const rescued = {};
-  data.records.forEach((one) => {
-    if (one.line === null && one.author !== null && one.by !== one.author) rescued[one.author] = (rescued[one.author] || 0) + 1;
-  });
   const order = (a, b) => nameOf(a).localeCompare(nameOf(b), "en", { numeric: true });
   const walk = (at, twigs, below) => {
-    const machine = data.machines[at];
+    const machine = front.machines[at];
     const name = el("span", "name", nameOf(at));
     name.title = machine.id;
-    const back = data.rollbacks.find((one) => one.machine === at);
-    if (back) name.append(el("small", "", back.next === null ? "rolled back" : `rolled back, goes on as ${nameOf(back.next)}`));
+    const back = front.rollbacks.find(([undone]) => undone === at);
+    if (back) name.append(el("small", "", back[1] === null ? "rolled back" : `rolled back, goes on as ${nameOf(back[1])}`));
     else if (!machine.heard) name.append(el("small", "", "never heard from itself"));
-    else if (rescued[at] && rescued[at] === machine.lines) name.append(el("small", "", "all its lines came from a copy"));
-    if (back || !machine.heard) item(at, twigs, name, machine.lines).classList.add("gone");
-    else item(at, twigs, name, machine.lines);
+    else if (machine.lines && !machine.sent) name.append(el("small", "", "all its lines came from a copy"));
+    const button = item(at, twigs, name, machine.lines);
+    if (back || !machine.heard) button.classList.add("gone");
     const under = (children.get(at) || []).sort(order);
     under.forEach((child, n) => {
       const last = n + 1 === under.length;
@@ -192,90 +244,123 @@ function drawTree() {
   tree.scrollTop = top;
 }
 
-function drawLog() {
-  const machine = picked === null ? null : data.machines[picked];
+function drawHead(counts, total) {
+  const machine = picked === null ? null : front.machines[picked];
   by("title").textContent = machine ? nameOf(picked) : "All machines";
   const line = [];
-  for (let at = picked; at !== null; at = data.machines[at].parent) line.unshift(nameOf(at));
+  for (let at = picked; at !== null; at = front.machines[at].parent) line.unshift(nameOf(at));
   const missed = machine && machine.missed ? " A copy in between was not seen." : "";
   by("from").textContent = !machine ? "Every line once, in the order it was stored."
     : line.length > 1 ? `Its line: ${line.join(" → ")}.${missed}` : `${machine.id}. It is not a copy.`;
-
-  const history = historyOf(picked);
-  const counts = Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, 0]));
-  history.forEach((one) => counts[kindOf(one, picked)]++);
-  by("kinds").replaceChildren(...Object.entries(KINDS).filter(([kind]) => counts[kind]).map(([kind, label]) => {
-    const button = el("button", kind, `${label} ${counts[kind].toLocaleString("en")}`);
+  by("kinds").replaceChildren(...SHOWN.filter((kind) => counts[kind]).map((kind) => {
+    const button = el("button", KINDS[kind][0], `${KINDS[kind][1]} ${count(counts[kind])}`);
     button.setAttribute("aria-pressed", String(!hidden.has(kind)));
-    button.onclick = () => { hidden.has(kind) ? hidden.delete(kind) : hidden.add(kind); drawLog(); };
+    button.onclick = () => { hidden.has(kind) ? hidden.delete(kind) : hidden.add(kind); from = 0; drawLog(true); };
     return button;
   }));
-
-  const log = by("log");
-  const top = log.scrollTop;
-  const rows = document.createDocumentFragment();
-  let before = null;
-  let drawn = 0;
-  let left = 0;
-  for (const one of history) {
-    const kind = kindOf(one, picked);
-    if (hidden.has(kind)) continue;
-    if (drawn >= shown) { left++; continue; }
-    if (picked !== null && before !== null && one.author !== before && one.author !== null) {
-      rows.append(el("div", "split", `${nameOf(one.author)} starts here, from a point of ${nameOf(before)}`));
-    }
-    if (one.author !== null) before = one.author;
-    const row = el("div", `line ${kind}`);
-    const time = el("time", "", new Date(one.time).toISOString().slice(11, 23));
-    time.dateTime = new Date(one.time).toISOString();
-    time.title = time.dateTime;
-    row.append(time, el("span", "who", nameOf(one.author)), el("span", "body", one.body), el("span", "why", why(one, picked)));
-    rows.append(row);
-    drawn++;
+  const end = Math.min(from + MOST, total);
+  const last = Math.max(0, Math.ceil(total / MOST) - 1) * MOST;
+  by("pages").hidden = total <= MOST;
+  by("where").textContent = `${count(Math.min(from + 1, total))} to ${count(end)} of ${count(total)}`;
+  for (const [id, to] of [["first", 0], ["back", Math.max(0, from - MOST)], ["next", Math.min(last, from + MOST)], ["last", last]]) {
+    by(id).disabled = to === from;
+    by(id).onclick = () => { from = to; drawLog(true); };
   }
-  if (left) {
-    const more = el("button", "", `Show ${many(Math.min(left, MOST), "more line")} of ${left.toLocaleString("en")}`);
-    more.id = "more";
-    more.onclick = () => { shown += MOST; drawLog(); };
-    rows.append(more);
-  }
-  if (!drawn) {
-    const silent = machine && machine.head === null;
-    rows.append(el("p", "none", silent && machine.lines ? "It sent nothing itself. Open one of its copies: they delivered its lines."
-      : history.length ? "Every kind of line is switched off above." : "No lines yet."));
-  }
-  log.replaceChildren(rows);
-  log.scrollTop = top;
 }
 
-function draw() {
-  const lines = data.records.filter((one) => one.line === null).length;
-  by("sum").textContent = `${many(data.machines.length, "machine")}, ${many(lines, "line")}`
-    + (data.wrong ? "" : ", every hash and parent checked");
-  by("bad").textContent = data.wrong ? `forklore check finds ${many(data.wrong, "fault")} in this store` : "";
+/** The runs on the screen: which records of each, and who wrote the lines before. */
+function onScreen(runs) {
+  const found = [];
+  let [seen, before] = [0, null];
+  for (const [first, lines, kind, author, pieces = []] of runs) {
+    if (hidden.has(kind)) continue;
+    const start = Math.max(from - seen, 0);
+    const end = Math.min(from + MOST - seen, lines);
+    if (start < end) {
+      const goesOn = picked !== null && before !== null && author !== null && author !== before;
+      found.push({ first: first + start, lines: end - start, kind, author, pieces, before: goesOn && start === 0 ? before : null });
+    }
+    if (author !== null) before = author;
+    seen += lines;
+    if (seen >= from + MOST) break;
+  }
+  return found;
+}
+
+let drawing = 0;
+async function drawLog(top) {
+  // Only the last one asked for is drawn.
+  const mine = ++drawing;
+  try {
+    const runs = await viewOf(picked);
+    if (mine !== drawing) return;
+    const counts = KINDS.map(() => 0);
+    runs.forEach(([, lines, kind]) => { counts[kind] += lines; });
+    const total = counts.reduce((sum, lines, kind) => sum + (hidden.has(kind) ? 0 : lines), 0);
+    if (from >= total) from = 0;
+    drawHead(counts, total);
+    const rows = document.createDocumentFragment();
+    for (const run of onScreen(runs)) {
+      if (run.before !== null) {
+        rows.append(el("div", "split", `${nameOf(run.author)} starts here, from a point of ${nameOf(run.before)}`));
+      }
+      for (let n = 0; n < run.lines; n++) {
+        const line = await lineAt(run.first + n, run.pieces);
+        if (mine !== drawing) return;
+        const row = el("div", `line ${KINDS[run.kind][0]}${line.long ? " long" : ""}`);
+        const stamp = new Date(line.when).toISOString();
+        const time = el("time", "", stamp.slice(11, 23));
+        time.dateTime = time.title = stamp;
+        row.append(time, el("span", "who", nameOf(run.author)), el("span", "body", line.text), el("span", "why", why(line, run.kind, run.author)));
+        rows.append(row);
+      }
+    }
+    if (!total) {
+      const machine = picked === null ? null : front.machines[picked];
+      rows.append(el("p", "none", machine && machine.empty && machine.lines ? "It sent nothing itself. Open one of its copies: they delivered its lines."
+        : runs.length ? "Every kind of line is switched off above." : "No lines yet."));
+    }
+    const log = by("log");
+    const at = top ? 0 : log.scrollTop;
+    log.replaceChildren(rows);
+    log.scrollTop = at;
+  } catch (error) {
+    // The store has changed since the page was told of it: the next look brings the new one.
+    if (mine === drawing && !served) by("log").replaceChildren(el("p", "none", `This file is not whole: ${error.message}`));
+    front.version = -1;
+  }
+}
+
+function draw(top) {
+  by("sum").textContent = `${many(front.machines.length, "machine")}, ${many(front.lines, "line")}`
+    + (front.wrong ? "" : ", every hash and parent checked");
+  by("bad").textContent = front.wrong ? `forklore check finds ${many(front.wrong, "fault")} in this store` : "";
   const label = by("recorded");
-  label.hidden = !data.recorded;
-  if (data.recorded) {
+  label.hidden = !front.recorded;
+  if (front.recorded) {
     const link = el("a", "", "Open the run");
     // A store can come from anyone: nothing but a web address may be opened from here.
-    if (data.recorded.run.startsWith("https://")) link.href = data.recorded.run;
+    if (front.recorded.run.startsWith("https://")) link.href = front.recorded.run;
     link.rel = "noopener";
-    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${data.recorded.about} `, link);
+    label.replaceChildren(el("b", "", "Data recorded from a real run."), ` ${front.recorded.about} `, link);
   }
   drawTree();
-  drawLog();
+  drawLog(top);
 }
 
-draw();
-if (location.protocol.startsWith("http")) {
+draw(true);
+if (served) {
   // Served by `forklore page`: the store may still grow.
   const look = async () => {
     try {
-      const text = await (await fetch("data")).text();
-      if (text !== by("data").textContent) {
-        by("data").textContent = text;
-        data = JSON.parse(text);
-        draw();
+      const now = await get("front");
+      if (now.version !== front.version) {
+        // A machine that was not known may have come before the one that is looked at.
+        const id = picked === null ? null : front.machines[picked].id;
+        front = now;
+        const at = front.machines.findIndex((one) => one.id === id);
+        picked = at < 0 ? null : at;
+        draw(false);
       }
     } catch { /* The next try may do better. */ }
     setTimeout(look, 2000);
@@ -283,5 +368,20 @@ if (location.protocol.startsWith("http")) {
   setTimeout(look, 2000);
 }
 </script>
+<script type="application/json" id="view-all">[[0,50,2,7],[50,10,0,6],[60,10,0,9],[70,10,0,8],[80,10,0,0],[90,10,0,10],[100,10,0,2],[110,10,0,1],[120,10,0,3],[130,5,0,6],[135,10,0,4],[145,15,4,9],[160,12,0,12],[172,10,0,8],[182,10,3,11],[192,5,4,0],[197,8,0,5]]</script>
+<script type="application/json" id="view-0">[[0,50,2,7],[80,10,0,0],[192,5,4,0]]</script>
+<script type="application/json" id="view-1">[[0,50,2,7],[110,10,0,1]]</script>
+<script type="application/json" id="view-2">[[0,50,2,7],[100,10,0,2]]</script>
+<script type="application/json" id="view-3">[[0,50,2,7],[120,10,0,3]]</script>
+<script type="application/json" id="view-4">[[0,50,2,7],[50,10,1,6],[135,10,0,4]]</script>
+<script type="application/json" id="view-5">[[0,50,2,7],[80,10,1,0],[197,8,0,5]]</script>
+<script type="application/json" id="view-6">[[0,50,2,7],[50,10,0,6],[130,5,0,6]]</script>
+<script type="application/json" id="view-7">[]</script>
+<script type="application/json" id="view-8">[[0,50,2,7],[70,10,0,8],[172,10,0,8]]</script>
+<script type="application/json" id="view-9">[[0,50,2,7],[60,10,0,9],[145,15,4,9]]</script>
+<script type="application/json" id="view-10">[[0,50,2,7],[90,10,0,10]]</script>
+<script type="application/json" id="view-11">[[0,50,2,7],[70,10,1,8],[182,10,3,11]]</script>
+<script type="application/json" id="view-12">[[0,50,2,7],[60,10,1,9],[160,12,0,12]]</script>
+<script type="application/json" id="part-0">[[1798505519018,"order 1041 placed: 2 items, 138.37 EUR",0,0],[1798505519019,"order 1041 paid by card",0,0],[1798505519019,"order 1041 packed, 1.1 kg",0,0],[1798505519019,"price of item 628 changed to 13.90 EUR",0,0],[1798505519019,"order 1042 placed: 5 items, 148.10 EUR",0,0],[1798505519019,"order 1041 shipped to Turin",0,0],[1798505519019,"payment for order 1042 declined: card expired",0,0],[1798505519019,"order 1043 placed: 5 items, 52.63 EUR",0,0],[1798505519019,"order 1043 paid by invoice",0,0],[1798505519019,"order 1043 packed, 5.5 kg",0,0],[1798505519019,"order 1043 shipped to Lagos",0,0],[1798505519019,"order 1044 placed: 5 items, 29.57 EUR",0,0],[1798505519019,"order 1044 paid by card",0,0],[1798505519019,"order 1044 packed, 8.1 kg",0,0],[1798505519019,"order 1045 placed: 2 items, 67.90 EUR",0,0],[1798505519019,"order 1046 placed: 4 items, 121.55 EUR",0,0],[1798505519019,"order 1044 shipped to Lagos",0,0],[1798505519019,"order 1045 paid by card",0,0],[1798505519019,"order 1047 placed: 4 items, 147.18 EUR",0,0],[1798505519019,"order 1047 paid by card",0,0],[1798505519019,"order 1046 paid by bank transfer",0,0],[1798505519019,"order 1047 packed, 8.7 kg",0,0],[1798505519019,"order 1045 packed, 1.2 kg",0,0],[1798505519019,"order 1046 packed, 3.8 kg",0,0],[1798505519019,"order 1047 shipped to Berlin",0,0],[1798505519030,"order 1547 not found",0,0],[1798505519030,"order 1046 shipped to Vienna",0,0],[1798505519030,"order 1048 placed: 4 items, 122.70 EUR",0,0],[1798505519030,"order 1049 placed: 1 item, 170.77 EUR",0,0],[1798505519030,"order 1050 placed: 2 items, 139.38 EUR",0,0],[1798505519030,"order 1051 placed: 4 items, 100.04 EUR",0,0],[1798505519030,"order 1050 paid by bank transfer",0,0],[1798505519030,"order 1050 packed, 6.5 kg",0,0],[1798505519030,"payment for order 1048 declined: card expired",0,0],[1798505519030,"order 1052 placed: 2 items, 12.95 EUR",0,0],[1798505519030,"order 1053 placed: 1 item, 56.73 EUR",0,0],[1798505519030,"order 1050 shipped to Berlin",0,0],[1798505519030,"order 1045 shipped to Vienna",0,0],[1798505519030,"order 1053 paid by bank transfer",0,0],[1798505519030,"order 1054 placed: 4 items, 140.21 EUR",0,0],[1798505519030,"order 1053 packed, 7.0 kg",0,0],[1798505519030,"order 1055 placed: 3 items, 26.22 EUR",0,0],[1798505519030,"order 1056 placed: 1 item, 128.14 EUR",0,0],[1798505519030,"order 1057 placed: 4 items, 57.67 EUR",0,0],[1798505519030,"order 1058 placed: 1 item, 46.79 EUR",0,0],[1798505519030,"order 1049 paid by card",0,0],[1798505519030,"order 1052 paid by bank transfer",0,0],[1798505519030,"order 1049 packed, 2.9 kg",0,0],[1798505519030,"order 1059 placed: 5 items, 127.53 EUR",0,0],[1798505519030,"order 1052 packed, 7.7 kg",0,0],[1798505523279,"order 1049 shipped to Turin",0,0],[1798505523279,"order 1053 shipped to Lisbon",0,0],[1798505523279,"order 1052 shipped to Lagos",0,0],[1798505523279,"order 1060 placed: 2 items, 173.72 EUR",0,0],[1798505523279,"order 1054 paid by card",0,0],[1798505523279,"order 1054 packed, 2.6 kg",0,0],[1798505523279,"order 1061 placed: 4 items, 125.51 EUR",0,0],[1798505523279,"order 1062 placed: 3 items, 72.45 EUR",0,0],[1798505523279,"order 1055 paid by card",0,0],[1798505523279,"order 1063 placed: 2 items, 42.47 EUR",0,0],[1798505523325,"order 1049 shipped to Turin",1,0],[1798505523325,"order 1053 shipped to Lisbon",1,0],[1798505523325,"order 1052 shipped to Lagos",1,0],[1798505523325,"order 1060 placed: 2 items, 173.72 EUR",1,0],[1798505523325,"order 1054 paid by card",1,0],[1798505523325,"order 1054 packed, 2.6 kg",1,0],[1798505523325,"order 1061 placed: 4 items, 125.51 EUR",1,0],[1798505523325,"order 1062 placed: 3 items, 72.45 EUR",1,0],[1798505523325,"order 1055 paid by card",1,0],[1798505523325,"order 1063 placed: 2 items, 42.47 EUR",1,0],[1798505523382,"order 1049 shipped to Turin",2,0],[1798505523382,"order 1053 shipped to Lisbon",2,0],[1798505523382,"order 1052 shipped to Lagos",2,0],[1798505523382,"order 1060 placed: 2 items, 173.72 EUR",2,0],[1798505523382,"order 1054 paid by card",2,0],[1798505523382,"order 1054 packed, 2.6 kg",2,0],[1798505523382,"order 1061 placed: 4 items, 125.51 EUR",2,0],[1798505523382,"order 1062 placed: 3 items, 72.45 EUR",2,0],[1798505523382,"order 1055 paid by card",2,0],[1798505523382,"order 1063 placed: 2 items, 42.47 EUR",2,0],[1798505523436,"order 1049 shipped to Turin",3,0],[1798505523436,"order 1053 shipped to Lisbon",3,0],[1798505523436,"order 1052 shipped to Lagos",3,0],[1798505523436,"order 1060 placed: 2 items, 173.72 EUR",3,0],[1798505523436,"order 1054 paid by card",3,0],[1798505523436,"order 1054 packed, 2.6 kg",3,0],[1798505523436,"order 1061 placed: 4 items, 125.51 EUR",3,0],[1798505523436,"order 1062 placed: 3 items, 72.45 EUR",3,0],[1798505523436,"order 1055 paid by card",3,0],[1798505523436,"order 1063 placed: 2 items, 42.47 EUR",3,0],[1798505523488,"order 1049 shipped to Turin",4,0],[1798505523488,"order 1053 shipped to Lisbon",4,0],[1798505523488,"order 1052 shipped to Lagos",4,0],[1798505523488,"order 1060 placed: 2 items, 173.72 EUR",4,0],[1798505523488,"order 1054 paid by card",4,0],[1798505523488,"order 1054 packed, 2.6 kg",4,0],[1798505523488,"order 1061 placed: 4 items, 125.51 EUR",4,0],[1798505523488,"order 1062 placed: 3 items, 72.45 EUR",4,0],[1798505523488,"order 1055 paid by card",4,0],[1798505523488,"order 1063 placed: 2 items, 42.47 EUR",4,0],[1798505523541,"order 1049 shipped to Turin",5,0],[1798505523541,"order 1053 shipped to Lisbon",5,0],[1798505523541,"order 1052 shipped to Lagos",5,0],[1798505523541,"order 1060 placed: 2 items, 173.72 EUR",5,0],[1798505523541,"order 1054 paid by card",5,0],[1798505523541,"order 1054 packed, 2.6 kg",5,0],[1798505523541,"order 1061 placed: 4 items, 125.51 EUR",5,0],[1798505523541,"order 1062 placed: 3 items, 72.45 EUR",5,0],[1798505523541,"order 1055 paid by card",5,0],[1798505523541,"order 1063 placed: 2 items, 42.47 EUR",5,0],[1798505523558,"order 1049 shipped to Turin",6,0],[1798505523558,"order 1053 shipped to Lisbon",6,0],[1798505523558,"order 1052 shipped to Lagos",6,0],[1798505523558,"order 1060 placed: 2 items, 173.72 EUR",6,0],[1798505523558,"order 1054 paid by card",6,0],[1798505523558,"order 1054 packed, 2.6 kg",6,0],[1798505523558,"order 1061 placed: 4 items, 125.51 EUR",6,0],[1798505523558,"order 1062 placed: 3 items, 72.45 EUR",6,0],[1798505523558,"order 1055 paid by card",6,0],[1798505523558,"order 1063 placed: 2 items, 42.47 EUR",6,0],[1798505523677,"order 1049 shipped to Turin",7,0],[1798505523677,"order 1053 shipped to Lisbon",7,0],[1798505523677,"order 1052 shipped to Lagos",7,0],[1798505523677,"order 1060 placed: 2 items, 173.72 EUR",7,0],[1798505523677,"order 1054 paid by card",7,0],[1798505523677,"order 1054 packed, 2.6 kg",7,0],[1798505523677,"order 1061 placed: 4 items, 125.51 EUR",7,0],[1798505523677,"order 1062 placed: 3 items, 72.45 EUR",7,0],[1798505523677,"order 1055 paid by card",7,0],[1798505523677,"order 1063 placed: 2 items, 42.47 EUR",7,0],[1798505524056,"order 1064 placed: 4 items, 9.62 EUR",0,0],[1798505524056,"order 1051 paid by card",0,0],[1798505524057,"order 1065 placed: 4 items, 74.31 EUR",0,0],[1798505524057,"order 1055 packed, 0.2 kg",0,0],[1798505524057,"price of item 674 changed to 56.90 EUR",0,0],[1798505524147,"order 1064 placed: 4 items, 9.62 EUR",8,0],[1798505524147,"order 1051 paid by card",8,0],[1798505524147,"order 1065 placed: 4 items, 74.31 EUR",8,0],[1798505524147,"order 1055 packed, 0.2 kg",8,0],[1798505524147,"price of item 674 changed to 56.90 EUR",8,0],[1798505524147,"order 1051 packed, 5.7 kg",8,0],[1798505524147,"order 1054 shipped to Berlin",8,0],[1798505524147,"order 1051 shipped to Turin",8,0],[1798505524147,"order 1066 placed: 4 items, 56.89 EUR",8,0],[1798505524147,"order 1067 placed: 5 items, 51.92 EUR",8,0],[1798505524396,"order 1064 placed: 4 items, 9.62 EUR",1,0],[1798505524396,"order 1051 paid by card",1,0],[1798505524396,"order 1065 placed: 4 items, 74.31 EUR",1,0],[1798505524396,"order 1055 packed, 0.2 kg",1,0],[1798505524396,"price of item 674 changed to 56.90 EUR",1,0],[1798505524396,"order 1051 packed, 5.7 kg",1,0],[1798505524396,"order 1054 shipped to Berlin",1,0],[1798505524396,"order 1051 shipped to Turin",1,0],[1798505524396,"order 1066 placed: 4 items, 56.89 EUR",1,0],[1798505524396,"order 1067 placed: 5 items, 51.92 EUR",1,0],[1798505524396,"order 1055 shipped to Vienna",1,0],[1798505524396,"order 1057 paid by invoice",1,0],[1798505524396,"order 1057 packed, 4.6 kg",1,0],[1798505524396,"cart 7399 left without an order",1,0],[1798505524396,"order 1058 paid by bank transfer",1,0],[1798505535008,"order 1064 placed: 4 items, 9.62 EUR",9,0],[1798505535009,"order 1051 paid by card",9,0],[1798505535009,"order 1065 placed: 4 items, 74.31 EUR",9,0],[1798505535009,"order 1055 packed, 0.2 kg",9,0],[1798505535009,"price of item 674 changed to 56.90 EUR",9,0],[1798505535009,"order 1051 packed, 5.7 kg",9,0],[1798505535009,"order 1054 shipped to Berlin",9,0],[1798505535009,"order 1051 shipped to Turin",9,0],[1798505535009,"order 1066 placed: 4 items, 56.89 EUR",9,0],[1798505535012,"order 1067 placed: 5 items, 51.92 EUR",9,0],[1798505535012,"order 1055 shipped to Vienna",9,0],[1798505535012,"order 1057 paid by invoice",9,0],[1798505535722,"order 1064 placed: 4 items, 9.62 EUR",2,0],[1798505535722,"order 1051 paid by card",2,0],[1798505535723,"order 1065 placed: 4 items, 74.31 EUR",2,0],[1798505535723,"order 1055 packed, 0.2 kg",2,0],[1798505535723,"price of item 674 changed to 56.90 EUR",2,0],[1798505535723,"order 1051 packed, 5.7 kg",2,0],[1798505535723,"order 1054 shipped to Berlin",2,0],[1798505535723,"order 1051 shipped to Turin",2,0],[1798505535723,"order 1066 placed: 4 items, 56.89 EUR",2,0],[1798505535723,"order 1067 placed: 5 items, 51.92 EUR",2,0],[1798505535818,"order 1064 placed: 4 items, 9.62 EUR",10,4],[1798505535818,"order 1051 paid by card",10,4],[1798505535818,"order 1065 placed: 4 items, 74.31 EUR",10,4],[1798505535818,"order 1055 packed, 0.2 kg",10,4],[1798505535818,"price of item 674 changed to 56.90 EUR",10,4],[1798505535818,"order 1051 packed, 5.7 kg",10,4],[1798505535818,"order 1054 shipped to Berlin",10,4],[1798505535818,"order 1051 shipped to Turin",10,4],[1798505535818,"order 1066 placed: 4 items, 56.89 EUR",10,4],[1798505535818,"order 1067 placed: 5 items, 51.92 EUR",10,4],[1798505536295,"order 1064 placed: 4 items, 9.62 EUR",3,0],[1798505536295,"order 1051 paid by card",3,0],[1798505536296,"order 1065 placed: 4 items, 74.31 EUR",3,0],[1798505536296,"order 1055 packed, 0.2 kg",3,0],[1798505536296,"price of item 674 changed to 56.90 EUR",3,0],[1798505546776,"order 1064 placed: 4 items, 9.62 EUR",11,0],[1798505546776,"order 1051 paid by card",11,0],[1798505546776,"order 1065 placed: 4 items, 74.31 EUR",11,0],[1798505546776,"order 1055 packed, 0.2 kg",11,0],[1798505546776,"price of item 674 changed to 56.90 EUR",11,0],[1798505546776,"order 1051 packed, 5.7 kg",11,0],[1798505546776,"order 1054 shipped to Berlin",11,0],[1798505546776,"order 1051 shipped to Turin",11,0]]</script>
 </body>
 </html>

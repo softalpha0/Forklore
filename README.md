@@ -227,8 +227,8 @@ Then, on the host, as root:
 | `forklore tree` | Shows which machine was copied from which |
 | `forklore logs MACHINE` | Shows a machine's whole history. `--all` shows every line of every machine |
 | `forklore check` | Checks every hash and every parent in the store |
-| `forklore page` | Shows the same as a web page on `127.0.0.1:8080`, to this computer only. `--save FILE` makes one file of it that opens anywhere |
-| `forklore rollback MACHINE POINT` | Stops the machine and starts a new one from its point. What it wrote since then is marked `undone` |
+| `forklore page` | Shows the same as a web page on `127.0.0.1:8080`, to this computer only. It shows 1,500 lines at a time. `--save FILE` makes one file of it that opens anywhere |
+| `forklore rollback MACHINE POINT` | Stops the machine and starts a new one from its point, with all its disks as they were then. What it wrote since then is marked `undone` |
 | `forklore undone OLD --by NEW` | Only marks, for a rollback you made yourself: NEW goes on in the place of OLD. `--not` takes the mark back |
 
 `tree`, `logs` and `check` take `--json`. `rollback` runs virtax's own `vx`, so it needs `VIRTAX_API` and `VIRTAX_API_KEY` (`sudo -E`), and `--vx PATH` where `vx` is not on root's path.
@@ -241,29 +241,19 @@ To virtax a rollback and a copy are the same thing: a machine started from a poi
 cargo test --workspace
 ```
 
-The [Machines](.github/workflows/machines.yml) workflow installs virtax on GitHub's own runners and copies real machines. No key or account is needed.
+The [Machines](.github/workflows/machines.yml) workflow installs virtax on GitHub's own runners and copies real machines. No key or account is needed. The [CI](.github/workflows/ci.yml) workflow also opens the page of a store with a million lines in Chrome.
 
 The case from the feasibility checks where two copies wrote records with the same nonce and clocks has a test of its own: [same parent, nonce, clocks and text, and only the id differs](apps/forklore/src/store/tests.rs). Both records must be kept.
 
 ## Known limits
 
-- **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 on x86-64.** Only [one file](packages/generation/src/lib.rs) knows the place, and it checks virtax's marker at every reading. Where the marker is not found, lines are still kept, and all marked `uncertain`.
-- A few lines written around the moment of a copy are marked `uncertain`, new ones among them.
-- Lines that were in a file before the agent first looked at it are marked `uncertain`.
-- The proof relies on log files that only grow, or are emptied or replaced whole. A file rewritten in place is not supported.
-- If a file is emptied and grows past its old size between two looks (10 ms), or is replaced while no agent runs, lines can be missed.
-- What is still in the app's own buffer is not covered. Neither are lines that no surviving machine holds.
-- A log file that was written elsewhere and then moved into place after a copy is taken as new. If it was written before the copy, each copy keeps its lines without a mark.
-- A machine that is copied in the first moments after it was started, before its agent could note its id, is not known to its copies. `tree` then shows them under the nearest machine that is known, with `a copy in between was not seen`. No line is lost by that.
-- A line longer than 16 KiB is kept in pieces.
-- **A full disk.** Lines wait on the machine's disk until the collector has them. The agent stops taking lines while less than 64 MiB of the disk is free (a tenth of it, on a disk under 640 MiB). Nothing is dropped: lines wait in the log file, or in the pipe. A pipe holds about 64 KiB, so an app that logs through one then waits too, until there is room.
-- The collector reads at most 4 MiB of one answer. An agent sends about 1 MiB at a time. A larger answer is refused whole, and nothing of it is stored.
-- Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
-- `forklore rollback` takes on machines with one disk. The new machine has a new id and a new address. The old one stays, stopped, with its disk.
-- A line that the agent had not read yet at the point is in both machines after a rollback: `undone` in the old one, `uncertain` in the new one.
-- The web page reads the whole store at once. It is made for looking at tests and small clusters, not at millions of lines.
-- We tested on one server only. Moving a running machine between servers is not tested.
-- If the server itself restarts suddenly, lines not yet saved to disk are lost.
+The five that matter most. [All of them](docs/LIMITS.md) are in `docs/LIMITS.md`.
+
+1. **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 on x86-64.** Where virtax's marker is not found there, lines are still kept, and all marked `uncertain`.
+2. A few lines written around the moment of a copy are marked `uncertain`, new ones among them.
+3. The proof relies on log files that only grow, or are emptied or replaced whole. A file rewritten in place is not supported, and what is still in the app's own buffer is not covered.
+4. Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
+5. We tested on one server only. If the server itself restarts suddenly, lines not yet saved to disk are lost.
 
 ## Layout
 
@@ -273,10 +263,11 @@ The case from the feasibility checks where two copies wrote records with the sam
 | `packages/generation` | Reads the generation id |
 | `packages/record` | The record, its hash, and what proves two lines are one |
 | `tests/machines`, `tests/writer` | The tests on real machines, and their app |
+| `tests/page` | The test of the page with a million lines, in a real browser |
 | `tests/fluent-bit` | Fluent Bit's config, and its test |
 | `gates` | The feasibility checks, as they were run |
 | `demo` | The store of a real run, the page made of it, and commands to try |
-| `docs` | Failed runs, and the feasibility checks |
+| `docs` | Known limits, failed runs, and the feasibility checks |
 | `evidence` | Every saved run, failures too |
 
 ## Credits
