@@ -6,7 +6,7 @@ name: Machines
 
 on:
   push:
-    branches: [main, collector, rollback-and-proof]
+    branches: [main, collector, rollback-and-proof, video-ready]
     paths:
       - .github/actions/**
       - .github/workflows/machines.yml
