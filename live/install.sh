@@ -27,7 +27,8 @@ fi
 
 say "Tools"
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy curl docker.io gcc jq musl-tools openssh-server python3 >/dev/null
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+    caddy curl gcc jq musl-tools openssh-server python3 $(command -v docker >/dev/null || echo docker.io) >/dev/null
 # Its default page would take the ports before our own is there.
 [ -e /etc/forklore/live.env ] || sudo systemctl stop caddy
 if ! command -v cargo >/dev/null && [ ! -x ~/.cargo/bin/cargo ]; then
