@@ -296,3 +296,7 @@ The five that matter most. [All of them](docs/LIMITS.md) are in `docs/LIMITS.md`
 ## Credits
 
 Everything here was made during the virtax Holiday Hackathon, in December 2026. It uses [tonic](https://github.com/hyperium/tonic), [prost](https://github.com/tokio-rs/prost), [protox](https://github.com/andrewhickman/protox), [tokio](https://github.com/tokio-rs/tokio), [tower](https://github.com/tower-rs/tower), [hyper-util](https://github.com/hyperium/hyper-util), [rusqlite](https://github.com/rusqlite/rusqlite) with SQLite, [sha2](https://github.com/RustCrypto/hashes), [serde_json](https://github.com/serde-rs/json) and [libc](https://github.com/rust-lang/libc). The comparison runs the official image of [Fluent Bit](https://github.com/fluent/fluent-bit), unchanged, with a [busybox](https://busybox.net) shell beside it. The service messages in `apps/forklore/proto` follow virtax's own published protocol.
+
+## License
+
+[Apache-2.0](LICENSE).
