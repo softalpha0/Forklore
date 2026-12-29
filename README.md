@@ -6,7 +6,7 @@
 
 **Status:** everything below works on real copied, rolled-back and killed machines, on one server.
 
-**[See it on your own computer](#see-it-without-a-server)**, with data recorded from a real run.
+**[Open the demo](https://softalpha0.github.io/Forklore/)**, with data recorded from a real run. It is one page to read, and nothing to install.
 
 ## Results in 30 seconds
 
@@ -49,8 +49,10 @@ ok: 200 records, 200 lines, 0 proven repeats shown once, 0 uncertain
 
 ## See it without a server
 
+Open **[softalpha0.github.io/Forklore](https://softalpha0.github.io/Forklore/)**. Or, without a network:
+
 1. Open [`demo/forklore.html`](demo/forklore.html) on GitHub and press the download button at the top right ("Download raw file").
-2. Open it with a double click. It needs no network.
+2. Open it with a double click.
 
 ![The tree on the left, the lines of web-2 on the right, with the undone ones struck through](demo/page.png)
 
