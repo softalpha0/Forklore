@@ -8,6 +8,8 @@
 
 **[Open the demo](https://softalpha0.github.io/Forklore/)**, with data recorded from a real run. It is one page to read, and nothing to install.
 
+**[Open the live one](https://forklore.nyc.boxd.sh)**: a new story every 15 minutes, on real virtax machines. It is not always on. How it is made is in [`live/`](live/README.md).
+
 ## Results in 30 seconds
 
 | On real virtax machines | Fluent Bit | Forklore |

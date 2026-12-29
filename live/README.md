@@ -61,10 +61,13 @@ For another port than 8000, put `PORT=...` before it.
 ## What is different from a normal cluster
 
 - There is no ingress node: the page needs none.
+- virtax's installer reaches the server over SSH, from the server itself. Where nothing answers on port 22, as on a new machine of boxd, `virtax.sh` turns `ssh` on, and stops if it still does not answer.
 - virtax gives its machines addresses from `10.64.0.0/11`, not from its usual `10.64.0.0/10`. A server on boxd can have an address of its own in the other half, such as `10.122.103.241`, and virtax then refuses the usual block. Where the server's own address, a route, a gateway or a DNS server is in `10.64.0.0/11` too, [`virtax.sh`](virtax.sh) stops before it installs anything, and says which.
 - The web server takes port 8000 of the server's own address only.
 - virtax's API and console and the registry (ports 7400, 7480 and 5001) are closed to the server's network card, whatever is set in front of it.
 - The machines cannot reach the internet, and nobody on the internet can reach them.
 - The hooks are on, as the README advises.
 
-[`test.sh`](test.sh) holds a server to all of this, and [`outside.sh`](outside.sh) looks at it as anyone on the internet can. The [Live server](../.github/workflows/live.yml) workflow runs both on a fresh runner cut to 2 processors and 8 GB. On boxd itself nothing of this has run yet.
+[`test.sh`](test.sh) holds a server to all of this, and [`outside.sh`](outside.sh) looks at it as anyone on the internet can. The [Live server](../.github/workflows/live.yml) workflow runs both on a fresh runner cut to 2 processors and 8 GB, with SSH off as on boxd.
+
+On boxd, `check.sh` passed in 65 seconds on 29 December 2026, and the page is live at [forklore.nyc.boxd.sh](https://forklore.nyc.boxd.sh). It is not always on: the machine is put to sleep when it is not needed.

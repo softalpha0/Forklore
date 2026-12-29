@@ -49,6 +49,26 @@ if [ -n "$met" ]; then
     exit 1
 fi
 
+# The installer reaches this server over ssh. On a machine of boxd ssh.socket is masked and ssh.service is
+# off, so nothing listens there.
+ssh_answers() (
+    exec 3<>/dev/tcp/127.0.0.1/22 && read -r -t 3 line <&3 && [[ $line == SSH-* ]]
+) 2>/dev/null
+if ! ssh_answers; then
+    echo "Nothing answers on port 22: turning ssh on"
+    # Each may fail for a reason that the last line of ssh's own log says better.
+    sudo ssh-keygen -A >/dev/null || true
+    sudo install -d -m 755 /run/sshd
+    sudo systemctl unmask ssh.socket ssh.service || true
+    sudo systemctl enable --now ssh || true
+    for _ in $(seq 30); do if ssh_answers; then break; fi; sleep 1; done
+    if ! ssh_answers; then
+        echo "ssh does not answer on port 22 of this server, 30 s after it was turned on. virtax's installer needs it, so nothing was installed. What ssh said last:" >&2
+        sudo journalctl -u ssh --no-pager -n 5 -o cat >&2 || true
+        exit 1
+    fi
+fi
+
 printf '\n== virtax %s\n' "$version"
 mkdir -p "$work/bin" ~/.ssh && chmod 700 "$work" ~/.ssh && cd "$work"
 # The installer reaches the server over ssh, from the server itself. This key opens nothing else.
