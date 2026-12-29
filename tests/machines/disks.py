@@ -4,11 +4,11 @@ old machine has to keep both as they were."""
 import os
 import subprocess
 
-from common import ENV, WORK
 from shared import (
     Cluster, Failed, checked, compare, events_of, finish, forklore, inside, lines, log, run, start, tree, truth,
     until, writer, written,
 )
+from common import ENV, WORK
 
 KEYS = {key: ENV[key] for key in ("VIRTAX_API", "VIRTAX_API_KEY")}
 AT, LATER, LINES = 50, 60, 100

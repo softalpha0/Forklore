@@ -135,6 +135,9 @@ try:
         # A held agent has the old file open. The one that is started in its place has not.
         for machine in machines.values():
             agent(machine, "KILL")
+        for machine in machines.values():
+            # What the app writes after the new agent's first look is in no doubt.
+            until("the rest of both files in the store", lambda: len(lines(machine)) >= TURNED + 10)
     if WHEN == "moved":
         for machine in machines.values():
             inside(machine, f"mv {STAGED} {FILE}")

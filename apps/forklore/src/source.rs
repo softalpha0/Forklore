@@ -16,15 +16,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use generation::Generation;
-use record::{Hash, Id, Record, Stretch};
+use record::{Hash, Id, LONGEST, Record, Stretch};
 
 use crate::Failure;
 use crate::attach::{Attached, FINISHED};
 use crate::queue::{Alone, Identity, Place, Queue};
 
-/// A line longer than this is kept in pieces. Always cut at the same places, so that every copy
-/// cuts it alike.
-const LONGEST: usize = 16 << 10;
 /// What is read of one source at a time.
 const PIECE: u64 = 256 << 10;
 const IDLE: Duration = Duration::from_millis(10);
@@ -428,6 +425,15 @@ impl Followed {
             Ok(0)
         })?;
         let found = opened.as_ref().map(identity).transpose()?;
+        // An agent of the first version did not note when the file was made.
+        self.place.file = self.place.file.map(|known| match found {
+            Some(found)
+                if known.born.is_none() && (known.device, known.inode) == (found.device, found.inode) =>
+            {
+                found
+            }
+            _ => known,
+        });
         match self.place.file {
             Some(known) if found != Some(known) => {
                 // Replaced while no agent ran. What is left of the old file comes first; then it is

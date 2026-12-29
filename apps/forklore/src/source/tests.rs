@@ -242,6 +242,23 @@ fn the_rest_of_a_file_replaced_while_no_agent_ran_is_read_first() {
 }
 
 #[test]
+fn a_file_that_an_older_agent_followed_is_known_again() {
+    let machine = machine();
+    let mut agent = machine.agent();
+    let log = machine.follow(&mut agent);
+    write(&log, "one\n");
+    agent.pass();
+    drop(agent);
+    // As that agent left it.
+    let queue = rusqlite::Connection::open(machine.path("queue.db")).unwrap();
+    queue.execute_batch("UPDATE sources SET born = NULL, alone_by = NULL").unwrap();
+    write(&log, "two\n");
+    let mut agent = machine.agent();
+    machine.follow(&mut agent);
+    assert_eq!(bodies(&mut agent), ["one", "two"]);
+}
+
+#[test]
 fn the_rest_is_read_before_the_app_has_made_its_new_file() {
     let machine = machine();
     let mut agent = machine.agent();

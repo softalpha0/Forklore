@@ -81,6 +81,17 @@ impl Queue {
              CREATE TABLE IF NOT EXISTS lives (
                  n INTEGER PRIMARY KEY AUTOINCREMENT, generation BLOB NOT NULL UNIQUE, number INTEGER NOT NULL, machine TEXT);",
         )?;
+        // A file that an agent of the first version made lacks these.
+        for column in ["born", "alone_by"] {
+            let there: bool = db.query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_table_info('sources') WHERE name = ?)",
+                [column],
+                |row| row.get(0),
+            )?;
+            if !there {
+                db.execute_batch(&format!("ALTER TABLE sources ADD COLUMN {column} INTEGER"))?;
+            }
+        }
         Ok(Self { db, directory })
     }
 
@@ -334,6 +345,27 @@ mod tests {
         assert!(queue.unused().unwrap() >= WORTH);
         add(&mut queue).unwrap();
         assert_eq!(count(&queue), 1);
+    }
+
+    #[test]
+    fn a_file_of_the_first_version_is_taken_on() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("queue.db");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE sources (
+                     source BLOB PRIMARY KEY, name TEXT NOT NULL, device INTEGER, inode INTEGER, alone BLOB,
+                     epoch INTEGER NOT NULL, taken INTEGER NOT NULL, stretches TEXT NOT NULL);
+                 INSERT INTO sources VALUES (x'05050505050505050505050505050505', '/log', 1, 2, NULL, 0, 7, '');",
+            )
+            .unwrap();
+        for _ in 0..2 {
+            Queue::open(&path).unwrap();
+        }
+        let place = Queue::open(&path).unwrap().file("/log").unwrap().unwrap();
+        assert_eq!(place.file, Some(Identity { device: 1, inode: 2, born: None }));
+        assert_eq!((place.taken, place.alone), (7, None));
     }
 
     #[test]

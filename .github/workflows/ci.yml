@@ -27,3 +27,26 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
       - run: rustup target add x86_64-unknown-linux-musl
       - run: cargo test --workspace --locked --target x86_64-unknown-linux-musl
+
+  # The page with a million lines, served and saved, in a real browser.
+  large-page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      STORE: /tmp/large.db
+      MANY: 1000000
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked -p forklore
+      - run: cargo test --release --locked -p forklore a_large_store -- --ignored
+      - run: npm install --prefix tests/page --no-save --no-package-lock playwright-core@1.56.0
+      - name: Saved as one file
+        run: |
+          target/release/forklore page --store "$STORE" --save /tmp/large.html
+          ls -l /tmp/large.html
+          node tests/page/large.js file:///tmp/large.html "$MANY"
+      - name: Served
+        run: |
+          target/release/forklore page --store "$STORE" &
+          until curl -s -o /dev/null http://127.0.0.1:8080/front; do sleep 1; done
+          node tests/page/large.js http://127.0.0.1:8080/ "$MANY"
