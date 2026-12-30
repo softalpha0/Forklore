@@ -87,7 +87,41 @@ Host virtax-itself
 T
 chmod 600 ~/.ssh/authorized_keys ~/.ssh/config
 ssh -o BatchMode=yes virtax-itself 'sudo -n true'
-if [ ! -x bin/virtax-install ]; then
+
+# virtax takes a single server to another release only while no machine runs on it. So the demo's own
+# are stopped here, and the next story makes new ones. Machines that are not the demo's are left alone:
+# then virtax-install says that they run, and changes nothing.
+installed=$(dpkg-query -W -f '${Version}' virtax-host-dkms 2>/dev/null || true)
+if [ -n "$installed" ] && [ "$installed" != "$version" ] && [ -f .virtax-state/api-key ]; then
+    echo "virtax $installed is here: the demo's machines are stopped before the upgrade"
+    if systemctl is-active -q forklore-story.timer; then
+        # Whether the upgrade goes well or not, the stories go on.
+        trap 'sudo systemctl start forklore-story.timer' EXIT
+        sudo systemctl stop forklore-story.timer
+    fi
+    for _ in $(seq 300); do
+        if [ "$(systemctl is-active forklore-story.service)" != activating ]; then break; fi
+        sleep 1
+    done
+    ask() { VIRTAX_API=$ip VIRTAX_API_KEY=$(cat .virtax-state/api-key) vx "$@"; }
+    # After a start of the server virtax may need a moment.
+    for _ in $(seq 60); do if ask network list --json >/dev/null 2>&1; then break; fi; sleep 2; done
+    networks=$(ask network list --json) || {
+        echo "virtax $installed does not answer, so its machines cannot be stopped. Nothing was upgraded." >&2
+        exit 1
+    }
+    # The things of a list, whatever the list is called in the answer.
+    list='if type == "array" then . else first(.[] | arrays) end | .[]'
+    for network in $(jq -r "$list"' | select(.name == "forklore-live").id' <<<"$networks"); do
+        there=$(ask machine list --network "$network" --json)
+        for machine in $(jq -r "$list | .id" <<<"$there"); do
+            ask machine stop "$machine" --force --wait
+        done
+    done
+fi
+
+# The installer and vx of the same release.
+if [ ! -x bin/virtax-install ] || [[ "$(/usr/local/bin/vx version 2>/dev/null)" != "vx $version,"* ]]; then
     curl -fsSL --retry 3 "$releases/install-virtax-install.sh" | VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=$work/bin sh
     curl -fsSL --retry 3 "$releases/install-vx.sh" | VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=$work/bin sh
     sudo install -m 755 bin/vx /usr/local/bin/vx
