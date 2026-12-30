@@ -1,0 +1,20 @@
+{
+  "when": "levels",
+  "source": "pipe",
+  "copies": 3,
+  "hooks": "off",
+  "ok": true,
+  "machines": 3,
+  "lines_written": 200,
+  "lines_stored": 200,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 0,
+  "proven_repeats_shown_once": 0,
+  "delivered_by_a_copy": 50,
+  "copies_under_the_nearest_known_one": 0,
+  "records": 200,
+  "reasons": {},
+  "wrong": []
+}

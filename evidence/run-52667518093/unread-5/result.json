@@ -1,0 +1,16 @@
+{
+  "sender": "fluent-bit",
+  "version": "Fluent Bit v5.2.2",
+  "when": "unread",
+  "source": "file",
+  "copies": 5,
+  "seed": 2016913753,
+  "ok": true,
+  "machines": 6,
+  "lines_written": 350,
+  "lines_stored": 600,
+  "lost": 0,
+  "repeated_without_a_mark": 250,
+  "seconds_until_the_last_line": 1,
+  "parts_never_sent": 0
+}
