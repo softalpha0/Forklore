@@ -1,0 +1,86 @@
+name: Upgrade
+
+# A server that has the live demo on virtax 0.1.25 goes to the version of today, as the machine on boxd
+# would: git pull, then live/install.sh.
+
+on:
+  push:
+    branches: [upgrade-test]
+    paths: [.github/workflows/upgrade.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: ${{ matrix.installer }} installer, machines ${{ matrix.machines }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        installer: [old, new]
+        machines: [running, stopped]
+    steps:
+      - name: Room for the pool
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: As small as the server, with 2 processors and 8 GB
+        run: |
+          for cpu in $(seq 2 $(($(nproc) - 1))); do echo 0 | sudo tee /sys/devices/system/cpu/cpu$cpu/online || true; done
+          for block in $(ls -d /sys/devices/system/memory/memory* | sort -V -r); do
+            [ "$(awk '/^MemTotal/{print $2}' /proc/meminfo)" -gt 8100000 ] || break
+            echo offline | sudo tee "$block/state" >/dev/null 2>&1 || true
+          done
+          nproc; free -m
+      - name: The repository as the server has it
+        run: |
+          git clone -q https://github.com/softalpha0/Forklore ~/Forklore
+          cd ~/Forklore
+          # The last commit with virtax 0.1.25 that was installed there.
+          git reset -q --hard 49f1d4d7e7e15260491fad0cf417e46fe0b36850
+          [ "$(cat gates/virtax.version)" = 0.1.25 ]
+          cat > ~/versions <<'T'
+          #!/bin/bash
+          echo "asked for:       $(cat ~/Forklore/gates/virtax.version)"
+          echo "installer:       $(~/virtax/bin/virtax-install --version 2>&1 | head -1)"
+          echo "vx:              $(/usr/local/bin/vx version 2>&1 | head -3 | tr '\n' ' ')"
+          echo "module, package: $(dpkg-query -W -f '${Version}' virtax-host-dkms)"
+          echo "module, loaded:  $(cat /sys/module/virtax_host/srcversion)"
+          echo "module, on disk: $(sudo modinfo -F srcversion virtax_host)"
+          sudo sh -c 'set -a; . /etc/forklore/live.env; vx machine list' || true
+          T
+          chmod +x ~/versions
+      - name: The live demo on 0.1.25
+        run: cd ~/Forklore && live/check.sh && live/install.sh
+      - name: Versions before
+        run: |
+          ~/versions
+          [ "$(dpkg-query -W -f '${Version}' virtax-host-dkms)" = 0.1.25 ]
+      - name: Machines stopped
+        if: matrix.machines == 'stopped'
+        run: |
+          sudo systemctl stop forklore-story.timer
+          sudo sh -c 'set -a; . /etc/forklore/live.env
+            for machine in $(vx machine list --json | grep -o "mch_[0-9a-f]*" | sort -u); do vx machine stop $machine --force --wait || true; done
+            vx machine list'
+      - name: The new installer is fetched
+        if: matrix.installer == 'new'
+        run: rm ~/virtax/bin/virtax-install ~/virtax/bin/vx
+      - name: The upgrade
+        run: cd ~/Forklore && git pull -q && live/install.sh
+      - name: Versions after
+        if: always()
+        run: |
+          ~/versions
+          [ "$(dpkg-query -W -f '${Version}' virtax-host-dkms)" = 0.1.27 ]
+          [ "$(cat /sys/module/virtax_host/srcversion)" = "$(sudo modinfo -F srcversion virtax_host)" ]
+      - name: Three stories, and the page
+        run: cd ~/Forklore && live/test.sh
+      - name: Another install
+        run: cd ~/Forklore && live/again.sh
+      - name: What the services said
+        if: always()
+        run: |
+          sudo journalctl -u 'virtax*' -u forklore-story.service -u caddy --no-pager -o short-iso | tail -120
+          curl -sS -m 5 -o /dev/null -w 'the page: %{http_code}\n' "http://$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p'):8000/" || true
