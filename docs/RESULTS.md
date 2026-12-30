@@ -25,6 +25,7 @@ Every failed run is saved too:
 | [52442525135](https://github.com/softalpha0/Forklore/actions/runs/52442525135) | 1 of 3 live demo jobs | The script that looks at the page from outside was not marked as one to run. The three stories before it were good |
 | [52452609318](https://github.com/softalpha0/Forklore/actions/runs/52452609318) | 1 of 3 live demo jobs | The test itself: it deleted a file of systemd-resolved, which was still running and wrote it again. It stopped before the demo was installed |
 | [52457645596](https://github.com/softalpha0/Forklore/actions/runs/52457645596) | 1 of 3 live demo jobs | On purpose: a new check, run before the repair. A second install stopped the web server long before the new page was due. With the repair [the same check passes](https://github.com/softalpha0/Forklore/actions/runs/52457669451) |
+| [52672243177](https://github.com/softalpha0/Forklore/actions/runs/52672243177) | 2 of 4 upgrades of the live demo | virtax does not go from 0.1.25 to 0.1.27 on a single server while machines run there. It said so and changed nothing. With the machines stopped first, both upgrades went well |
 
 ## The feasibility checks
 
