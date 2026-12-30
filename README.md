@@ -19,6 +19,8 @@ The demo has data recorded from a real run. It is one page to read, and nothing 
 | 20 copies of a machine with 50 unsent lines | [1,000 repeats](https://github.com/softalpha0/Forklore/actions/runs/52414920555) | [**0 repeats**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
 | Killed while an app writes: agent, collector, power cuts | [Lines lost in 20 of 75 kills](#the-same-cases-with-fluent-bit), all of them power cuts | [**0 lines lost in 375 kills**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
 
+These numbers are from virtax 0.1.25. [On 0.1.27](#the-same-tests-on-virtax-0127) Forklore had 0 repeats and 0 lost lines again.
+
 [The problem](#the-problem) · [What it does](#what-it-does) · [What is new](#what-is-new) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Fluent Bit](#the-same-cases-with-fluent-bit) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
 ## The problem
@@ -117,7 +119,7 @@ flowchart LR
 
 ## Results
 
-virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. Everything in the next two tables is from [one run](https://github.com/softalpha0/Forklore/actions/runs/52426391012), saved in [`evidence/run-52426391012/`](evidence/run-52426391012/).
+We tested on virtax 0.1.25 and 0.1.27, on GitHub's `ubuntu-24.04` runners. **Every number and example in this README is from 0.1.25**, except those under [The same tests on virtax 0.1.27](#the-same-tests-on-virtax-0127). The test app notes on the side which lines it wrote and in which machine, and the store is compared with that. Everything in the next two tables is from [one run](https://github.com/softalpha0/Forklore/actions/runs/52426391012), saved in [`evidence/run-52426391012/`](evidence/run-52426391012/).
 
 ### Copies, rollbacks and a full disk
 
@@ -200,6 +202,23 @@ virtax 0.1.25 on GitHub's `ubuntu-24.04` runners. The test app notes on the side
 - Fluent Bit's lines do not say which machine they are from, so they are counted by their text. A lost and a repeated line of the same text cancel out, which is to its advantage.
 - Forklore's rows for its agent and collector are harder than Fluent Bit's: there the machine was also copied.
 
+### The same tests on virtax 0.1.27
+
+All of the above once more, on 30 December 2026, with nothing changed in Forklore: [the cases and the kills](https://github.com/softalpha0/Forklore/actions/runs/52667513059), [Fluent Bit](https://github.com/softalpha0/Forklore/actions/runs/52667518093) and [the live demo](https://github.com/softalpha0/Forklore/actions/runs/52667515460). Every job passed.
+
+|  | Fluent Bit, 0.1.25 | Fluent Bit, 0.1.27 | Forklore, 0.1.25 | Forklore, 0.1.27 |
+|---|---|---|---|---|
+| Repeated without a mark: unsent lines, 20 copies | 1,000 | 1,000 | 0 | 0 |
+| Repeated without a mark: app writes on, 5 copies | 3,590 | 2,510 | 0 | 0 |
+| Kills in which lines were lost | 20 of 75 | 13 of 75 | 0 of 375 | 0 of 375 |
+| Lines lost in them | 30,723 | 22,825 | 0 | 0 |
+| Agent killed at any time: lines kept twice, marked | 0 | 0 | 6,082 | 11,113 |
+
+- In all 20 cases on 0.1.27, Forklore lost no line and repeated none without a mark.
+- The kills come at random moments, so the numbers move from run to run. For the last row, our saved runs on 0.1.25 range from 6,082 to 13,623.
+- Fluent Bit lost lines in 13 of the 25 power cuts. In the other 12, no line had reached the disk yet.
+- Both full tables: `python3 -B tests/machines/table.py evidence/run-52667513059 evidence/run-52667518093`
+
 ### More
 
 The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the feasibility checks](docs/RESULTS.md#the-feasibility-checks) from before anything was built are in [`docs/RESULTS.md`](docs/RESULTS.md).
@@ -210,7 +229,7 @@ The [failed runs](docs/RESULTS.md#failed-runs), each with its reason, and [the f
 
 [`live/install.sh`](live/install.sh) does all of the steps below on one new server, and adds our [live demo](live/README.md). By hand:
 
-1. Install virtax: [virtax on one server](https://docs.virtax.dev/setup/install/one-server). We tested **virtax 0.1.25** on x86-64, and no other version. On one server, `cluster.toml` must name the network card, or virtax refuses it:
+1. Install virtax: [virtax on one server](https://docs.virtax.dev/setup/install/one-server). We tested **virtax 0.1.25 and 0.1.27** on x86-64, and no other version. On one server, `cluster.toml` must name the network card, or virtax refuses it:
 
    ```toml
    [cluster.worker]
@@ -297,7 +316,7 @@ The case from the feasibility checks where two copies wrote records with the sam
 
 The five that matter most. [All of them](docs/LIMITS.md) are in `docs/LIMITS.md`.
 
-1. **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 on x86-64.** Where virtax's marker is not found there, lines are still kept, and all marked `uncertain`.
+1. **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 and 0.1.27 on x86-64.** Where virtax's marker is not found there, lines are still kept, and all marked `uncertain`.
 2. A few lines written around the moment of a copy are marked `uncertain`, new ones among them.
 3. The proof relies on log files that only grow, or are emptied or replaced whole. A file rewritten in place is not supported, and what is still in the app's own buffer is not covered.
 4. Whoever is root in a machine can write what they like into that machine's log. In a copy, root can also add lines under the name of the machine it was copied from. They show as `delivered by` that copy.
