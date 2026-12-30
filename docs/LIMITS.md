@@ -4,7 +4,7 @@ Every limit that we know of. The [README](../README.md#known-limits) has the fiv
 
 ## Which lines are proven
 
-- **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 on x86-64.** Only [one file](../packages/generation/src/lib.rs) knows the place, and it checks virtax's marker at every reading. Where the marker is not found, lines are still kept, and all marked `uncertain`.
+- **The generation id is read from a fixed place in memory that virtax does not document. It is confirmed only for virtax 0.1.25 and 0.1.27 on x86-64.** Only [one file](../packages/generation/src/lib.rs) knows the place, and it checks virtax's marker at every reading. Where the marker is not found, lines are still kept, and all marked `uncertain`.
 - A few lines written around the moment of a copy are marked `uncertain`, new ones among them.
 - Lines that were in a file before the agent first looked at it are marked `uncertain`, unless the file was provably made after the copy.
 - That proof is the time at which the file was made. It needs a filesystem that keeps this time, as ext4, XFS and Btrfs do. On others, such lines are marked `uncertain`.
@@ -38,4 +38,4 @@ Every limit that we know of. The [README](../README.md#known-limits) has the fiv
 ## Not tested
 
 - More than one server, and moving a running machine between servers.
-- virtax on arm64, and any virtax but 0.1.25.
+- virtax on arm64, and any virtax but 0.1.25 and 0.1.27.

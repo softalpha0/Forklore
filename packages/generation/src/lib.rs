@@ -2,8 +2,8 @@
 //! from a point, before its processors run. It is what tells a copy from its original.
 //!
 //! virtax does not document where the id is. This is the only file that knows, and it was confirmed
-//! only for virtax 0.1.25 on x86-64. Every reading checks virtax's marker first, so that on another
-//! release the answer is "no id", never a wrong one.
+//! only for virtax 0.1.25 and 0.1.27 on x86-64. Every reading checks virtax's marker first, so that on
+//! another release the answer is "no id", never a wrong one.
 
 use std::fs::File;
 use std::os::fd::AsRawFd;

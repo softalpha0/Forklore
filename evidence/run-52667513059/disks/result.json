@@ -1,0 +1,16 @@
+{
+  "when": "disks",
+  "source": "pipe",
+  "hooks": "off",
+  "copies": 1,
+  "ok": true,
+  "machines": 2,
+  "lines_written": 110,
+  "lines_stored": 110,
+  "kept_twice_with_a_mark": 0,
+  "lost": 0,
+  "repeated_without_a_mark": 0,
+  "uncertain": 0,
+  "records": 110,
+  "wrong": []
+}

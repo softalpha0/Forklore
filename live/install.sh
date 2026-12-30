@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes a spare server the live demo: virtax 0.1.25, Forklore, a small story every few minutes, and a
+# Makes a spare server the live demo: virtax, Forklore, a small story every few minutes, and a
 # public page of it to read. Run it in the repository, as a user who may use sudo without a password:
 #
 #   live/install.sh
