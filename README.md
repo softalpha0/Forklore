@@ -6,7 +6,9 @@
 
 **Status:** everything below works on real copied, rolled-back and killed machines, on one server.
 
-**[Open the demo](https://softalpha0.github.io/Forklore/)**, with data recorded from a real run. It is one page to read, and nothing to install.
+**[Open the demo](https://softalpha0.github.io/Forklore/)** · **[Watch the 2-minute video](https://youtu.be/LF_gD6LkpQg)**
+
+The demo has data recorded from a real run. It is one page to read, and nothing to install.
 
 **[Open the live one](https://forklore.nyc.boxd.sh)**: a new story every 15 minutes, on real virtax machines. It is not always on. How it is made is in [`live/`](live/README.md).
 
@@ -17,7 +19,7 @@
 | 20 copies of a machine with 50 unsent lines | [1,000 repeats](https://github.com/softalpha0/Forklore/actions/runs/52414920555) | [**0 repeats**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
 | Killed while an app writes: agent, collector, power cuts | [Lines lost in 20 of 75 kills](#the-same-cases-with-fluent-bit), all of them power cuts | [**0 lines lost in 375 kills**](https://github.com/softalpha0/Forklore/actions/runs/52426391012) |
 
-[The problem](#the-problem) · [What it does](#what-it-does) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Fluent Bit](#the-same-cases-with-fluent-bit) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
+[The problem](#the-problem) · [What it does](#what-it-does) · [What is new](#what-is-new) · [See it](#see-it-without-a-server) · [How it works](#how-it-works) · [Results](#results) · [Fluent Bit](#the-same-cases-with-fluent-bit) · [Run it on your own server](#run-it-on-your-own-server) · [Use it](#use-it) · [Testing](#testing) · [Known limits](#known-limits) · [Layout](#layout) · [Credits](#credits)
 
 ## The problem
 
@@ -48,6 +50,28 @@ $ forklore logs level-3
 $ forklore check
 ok: 200 records, 200 lines, 0 proven repeats shown once, 0 uncertain
 ```
+
+## What is new
+
+A normal log collector takes the lines it is sent. It is not told that a machine was copied or rolled back. Forklore works with virtax to know:
+
+- **It can prove which machine a line came from.** virtax gives every copy a new generation ID. Forklore saves that ID with each line, so it can tell a copy's lines from the original's.
+- **A copy can deliver for an original that is gone.** If the original was removed before it sent its lines, a copy that holds them sends them, under the original's name.
+- **Rolled-back lines are kept.** After `forklore rollback`, the lines written since the point are marked `undone`, not deleted.
+- **It says when it is not sure.** A line it cannot prove is kept and marked `uncertain`, with the reason.
+
+**Written for this hackathon:** the agent, the collector, the store, the commands, the page, the tests and the live demo's scripts. The [first commit](https://github.com/softalpha0/Forklore/commit/5614f79) is from 28 December 2026. Two small [protocol files](apps/forklore/proto), `guest.proto` and `hosted.proto`, follow virtax's own.
+
+**Not ours:** virtax itself, which Forklore runs on unchanged, and these Rust libraries:
+
+| For | Libraries |
+|---|---|
+| Talking to virtax and between agent and collector | tonic, tonic-prost, tonic-prost-build, prost, protox, tower, hyper-util |
+| Doing many things at once | tokio, tokio-stream |
+| The store | rusqlite, with SQLite |
+| Hashes, JSON and system calls | sha2, serde_json, libc |
+
+[Credits](#credits) has the links.
 
 ## See it without a server
 
