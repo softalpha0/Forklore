@@ -81,8 +81,9 @@ jobs:
           sudo sh -c 'set -a; . /etc/forklore/live.env
             disk=$(vx disk from-image mirror.gcr.io/library/alpine:3.20 --name other --json | jq -r .id)
             vx disk wait $disk
-            vx machine create $disk --name other --memory 128M --command /bin/sleep --command 100000 --wait
-            vx machine list'
+            vx machine create $disk --name other --memory 128M --command /bin/sh --command -c --command "while :; do sleep 1; done" --wait
+            sleep 5
+            vx machine list | tee /dev/stderr | grep -q " other .* running "'
       - name: With it running, nothing is upgraded and the stories go on
         if: matrix.before == 'somebody else''s machine'
         run: |
@@ -94,7 +95,7 @@ jobs:
           systemctl is-active forklore-story.timer
           sudo systemctl start forklore-story.service
           sudo sh -c 'set -a; . /etc/forklore/live.env
-            vx machine list | tee /dev/stderr | grep -q " other .* running "
+            vx machine list | tee /dev/stderr | grep -q " other .* running " || exit 1
             vx machine stop $(vx machine list --json | jq -r ".. | objects | select(.name? == \"other\") | .id" | grep mch_) --force --wait'
       - name: The upgrade
         run: cd ~/Forklore && git pull -q && live/install.sh
